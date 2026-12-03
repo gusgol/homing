@@ -1,0 +1,27 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+captures/
+*.iml
+.idea/
+.DS_Store
+
+# Local machine config (never commit)
+local.properties
+
+# Secrets and per-environment config (see README "Local configuration")
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+!.env.example
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcworkspace/xcuserdata/
+**/xcshareddata/WorkspaceSettings.xcsettings

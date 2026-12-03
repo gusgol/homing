@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default locale: Brazilian Portuguese (pt-BR). -->
+<resources>
+    <string name="app_name">Homing</string>
+    <string name="home_empty_title">Nenhuma busca ainda</string>
+    <string name="home_empty_body">Crie uma busca para começar a reunir imóveis com quem mora com você.</string>
+</resources>
