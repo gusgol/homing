@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.setSingletonImageLoaderFactory
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.core.domain.auth.SessionState
@@ -20,6 +21,7 @@ import com.gusgol.homing.navigation.PendingInvites
 import com.gusgol.homing.navigation.PendingShares
 import com.gusgol.homing.navigation.SignedInNavHost
 import com.gusgol.homing.navigation.SignedOutNavHost
+import com.gusgol.homing.ui.components.remotePhotoLoader
 import kotlinx.coroutines.launch
 
 /** What the UI needs from the backend; built by the composition root (:shared). */
@@ -40,6 +42,7 @@ class AppDependencies(
 @Composable
 fun App(dependencies: AppDependencies) {
     val session = dependencies.session
+    setSingletonImageLoaderFactory(::remotePhotoLoader)
     HomingTheme {
         val state by session.state.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()

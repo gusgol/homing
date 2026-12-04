@@ -45,4 +45,14 @@ class ExtractionTest {
         kotlin.test.assertEquals(FactSource.Structured, listing.sourceOf(FactField.Price))
         kotlin.test.assertNull(listing.sourceOf(FactField.Area))
     }
+
+    @Test
+    fun onlyWhoAddedAListingOrTheSearchOwnerMayDeleteIt() {
+        val byBob = listing("l1", capturedBy = "bob")
+        assertTrue(byBob.canBeDeletedBy("bob", searchOwnerId = "alice"))
+        assertTrue(byBob.canBeDeletedBy("alice", searchOwnerId = "alice"))
+        assertFalse(byBob.canBeDeletedBy("carol", searchOwnerId = "alice"))
+        // Unknown owner (Search not loaded): only the author.
+        assertFalse(byBob.canBeDeletedBy("alice", searchOwnerId = null))
+    }
 }

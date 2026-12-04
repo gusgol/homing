@@ -184,9 +184,20 @@ data class Listing(
     val reviewed: Boolean,
     val createdAt: Instant?,
     val updatedAt: Instant?,
+    /** The member who last saved the facts; null until someone does. */
+    val updatedBy: String? = null,
 ) {
     /** An automatic value nobody has confirmed or corrected yet. */
     fun sourceOf(field: FactField): FactSource? = provenance[field]?.takeIf { field !in edited }
+
+    /**
+     * Any member can edit a listing, but only whoever added it or the Search owner can delete it, for
+     * everyone (must match firebase/firestore.rules).
+     */
+    fun canBeDeletedBy(
+        uid: String,
+        searchOwnerId: String?,
+    ): Boolean = source.capturedBy == uid || searchOwnerId == uid
 }
 
 interface ListingRepository {
@@ -209,12 +220,16 @@ interface ListingRepository {
         url: CapturedUrl,
     ): Outcome<String>
 
-    /** Saves reviewed facts; [edited] marks the fields a person set, which extraction never overwrites. */
+    /**
+     * Saves reviewed facts as [editorId]; [edited] marks the fields a person set, which extraction never
+     * overwrites.
+     */
     suspend fun saveFacts(
         searchId: String,
         listingId: String,
         facts: ListingFacts,
         edited: Set<FactField>,
+        editorId: String,
     ): Outcome<Unit>
 
     /**
@@ -232,4 +247,10 @@ interface ListingRepository {
 
     /** Asks the backend to read the source again (see [Extraction.canRetry]). */
     suspend fun retryExtraction(listing: Listing): Outcome<Unit>
+
+    /**
+     * Deletes a listing for everyone in the Search (see [Listing.canBeDeletedBy]). The backend then
+     * deletes its original image, ratings and comments (ADR 0007).
+     */
+    suspend fun delete(listing: Listing): Outcome<Unit>
 }

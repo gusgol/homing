@@ -1,9 +1,10 @@
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onDocumentDeleted, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { defineString } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
 import { getStorage } from 'firebase-admin/storage';
+import { cleanUpListing } from './cleanup.js';
 import { ExtractionError } from './errors.js';
 import { type ExtractionOutcome, extractListing } from './extract.js';
 import { MAX_IMAGE_BYTES, imagePath, readImageListing } from './image.js';
@@ -103,6 +104,33 @@ export const extractListingFacts = onDocumentWritten(
       error: outcome.error,
       fields: Object.keys(outcome.facts).length,
     });
+  },
+);
+
+/**
+ * When a member deletes a listing, deletes what it owned: the original image and its ratings and
+ * comments (ADR 0007). Retried on failure; every step is idempotent.
+ */
+export const cleanUpDeletedListing = onDocumentDeleted(
+  {
+    document: 'searches/{searchId}/listings/{listingId}',
+    region: 'southamerica-east1',
+    timeoutSeconds: 120,
+    maxInstances: 10,
+    retry: true,
+  },
+  async (event) => {
+    const { searchId, listingId } = event.params;
+    const db = getFirestore();
+    await cleanUpListing(
+      {
+        deleteFiles: (prefix) => getStorage().bucket().deleteFiles({ prefix }),
+        deleteChildren: (path) => db.recursiveDelete(db.doc(path)),
+      },
+      searchId,
+      listingId,
+    );
+    logger.info('Deleted listing cleaned up', { searchId, listingId });
   },
 );
 

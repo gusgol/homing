@@ -88,7 +88,7 @@ npm --prefix functions ci && npm --prefix functions run build
 firebase emulators:exec --only auth,firestore,storage,functions "./gradlew :androidApp:connectedDevDebugAndroidTest"
 ```
 
-It also captures a listing URL and checks that the extraction function fails cleanly (the URL is kept) and that facts can be entered by hand. It also captures a listing image: only members can read it, and with AI off the listing is kept for manual entry.
+It also captures a listing URL and checks that the extraction function fails cleanly (the URL is kept) and that facts can be entered by hand. It also captures a listing image: only members can read it, and with AI off the listing is kept for manual entry. Finally, it edits a listing (the edit is signed with `updatedBy`), deletes it, and waits for the backend to delete its image.
 
 ## Security Rules tests
 
@@ -100,7 +100,7 @@ cd firebase/tests && npm ci && npm run test:emulator
 
 ## Cloud Functions
 
-`functions/` (TypeScript, Node 22) holds the listing extraction trigger ([ADR 0005](docs/adr/0005-listings-and-url-extraction.md)). Unit tests use local HTTP servers and synthetic pages only, with no live network or AI:
+`functions/` (TypeScript, Node 22) holds the listing extraction trigger ([ADR 0005](docs/adr/0005-listings-and-url-extraction.md)) and the clean-up that runs when a listing is deleted ([ADR 0007](docs/adr/0007-listing-details-editing-and-deletion.md)). Unit tests use local HTTP servers and synthetic pages only, with no live network or AI:
 
 ```bash
 cd functions && npm ci && npm test

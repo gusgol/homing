@@ -272,4 +272,47 @@
         <item quantity="one">%1$d parking space</item>
         <item quantity="other">%1$d parking spaces</item>
     </plurals>
+    <string name="detail_edit">Edit</string>
+    <string name="detail_more">More options</string>
+    <string name="detail_open_listing">Open listing</string>
+    <string name="detail_delete">Delete home</string>
+    <string name="detail_delete_title">Delete this home?</string>
+    <string name="detail_delete_body">It’s removed from the search for everyone, along with its original image, ratings and comments. This can’t be undone.</string>
+    <string name="detail_delete_confirm">Delete</string>
+    <string name="detail_unknown">Not provided</string>
+    <string name="detail_photos">Listing photos</string>
+    <string name="detail_photo">Photo %1$d of %2$d</string>
+    <string name="detail_section_description">Description</string>
+    <string name="detail_section_source">Source</string>
+    <string name="detail_type_sale">For sale</string>
+    <string name="detail_type_rent">For rent</string>
+    <string name="detail_per_month">%1$s/month</string>
+    <string name="detail_per_year">%1$s/year</string>
+    <string name="detail_area">%1$s m²</string>
+    <string name="detail_city_state">%1$s, %2$s</string>
+    <string name="detail_added_by">Added by %1$s, %2$s</string>
+    <string name="detail_edited_by">Edited by %1$s, %2$s</string>
+    <string name="detail_you">you</string>
+    <string name="detail_someone">a participant</string>
+    <string name="detail_auto_filled">Filled in automatically from the listing. Check it and correct anything that’s off.</string>
+    <string name="detail_auto_filled_ai">Includes values suggested automatically. Check them before relying on them.</string>
+    <string name="detail_delete_failed">We couldn’t delete the home.</string>
+    <string name="ago_just_now">just now</string>
+    <plurals name="ago_minutes">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="ago_hours">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="ago_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="review_edit_title">Edit home</string>
+    <string name="detail_label_price">Price</string>
+    <string name="detail_label_condo">Condo fee</string>
+    <string name="detail_label_iptu">Property tax (IPTU)</string>
+    <string name="detail_label_area">Private area</string>
 </resources>

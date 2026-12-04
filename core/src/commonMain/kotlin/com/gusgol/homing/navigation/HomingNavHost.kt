@@ -41,6 +41,8 @@ import com.gusgol.homing.feature.auth.SignUpViewModel
 import com.gusgol.homing.feature.auth.WelcomeScreen
 import com.gusgol.homing.feature.listings.CaptureScreen
 import com.gusgol.homing.feature.listings.CaptureViewModel
+import com.gusgol.homing.feature.listings.ListingDetailScreen
+import com.gusgol.homing.feature.listings.ListingDetailViewModel
 import com.gusgol.homing.feature.listings.ListingReviewScreen
 import com.gusgol.homing.feature.listings.ListingReviewViewModel
 import com.gusgol.homing.feature.members.InviteMemberScreen
@@ -137,6 +139,13 @@ data class CaptureDestination(
     val sharedImage: Boolean = false,
 ) : NavKey
 
+/** A saved listing, as everyone in the Search sees it. */
+@Serializable
+data class ListingDetailDestination(
+    val searchId: String,
+    val listingId: String,
+) : NavKey
+
 /** Review and correct a listing's facts. */
 @Serializable
 data class ListingReviewDestination(
@@ -168,6 +177,7 @@ internal val navKeySerializers =
             subclass(OpenInviteDestination::class, OpenInviteDestination.serializer())
             subclass(CaptureDestination::class, CaptureDestination.serializer())
             subclass(ListingReviewDestination::class, ListingReviewDestination.serializer())
+            subclass(ListingDetailDestination::class, ListingDetailDestination.serializer())
         }
     }
 
@@ -317,7 +327,7 @@ fun SignedInNavHost(
                             viewModel = viewModel { SearchWorkspaceViewModel(key.searchId, searches, listings) },
                             onAddListing = { backStack.add(CaptureDestination(searchId = key.searchId)) },
                             onOpenListing = { listingId ->
-                                backStack.add(ListingReviewDestination(key.searchId, listingId))
+                                backStack.add(ListingDetailDestination(key.searchId, listingId))
                             },
                             onBack = { backStack.back() },
                             onEdit = { backStack.add(SearchEditorDestination(key.searchId)) },
@@ -346,9 +356,35 @@ fun SignedInNavHost(
                             },
                         )
                     }
+                    entry<ListingDetailDestination> { key ->
+                        ListingDetailScreen(
+                            viewModel =
+                                viewModel {
+                                    ListingDetailViewModel(
+                                        key.searchId,
+                                        key.listingId,
+                                        user.uid,
+                                        listings,
+                                        searches,
+                                        memberships,
+                                    )
+                                },
+                            onBack = { backStack.back() },
+                            onEdit = { backStack.add(ListingReviewDestination(key.searchId, key.listingId)) },
+                            onDeleted = { backStack.back() },
+                        )
+                    }
                     entry<ListingReviewDestination> { key ->
                         ListingReviewScreen(
-                            viewModel = viewModel { ListingReviewViewModel(key.searchId, key.listingId, listings) },
+                            viewModel =
+                                viewModel {
+                                    ListingReviewViewModel(
+                                        key.searchId,
+                                        key.listingId,
+                                        user.uid,
+                                        listings,
+                                    )
+                                },
                             onBack = { backStack.back() },
                             onSaved = { backStack.back() },
                         )

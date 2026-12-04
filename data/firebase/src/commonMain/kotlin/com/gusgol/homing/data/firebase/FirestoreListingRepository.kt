@@ -144,12 +144,20 @@ internal class FirestoreListingRepository(
         listingId: String,
         facts: ListingFacts,
         edited: Set<FactField>,
+        editorId: String,
     ): Outcome<Unit> =
         firestoreWrite({
             collection(searchId)
                 .document(listingId)
-                .update(FactsEdit.serializer(), FactsEdit(facts.toFields(), edited.map { it.key }.sorted()))
+                .update(
+                    FactsEdit.serializer(),
+                    FactsEdit(facts.toFields(), edited.map { it.key }.sorted(), updatedBy = editorId),
+                )
         }) {}
+
+    // Optimistic like other edits: offline, the listing disappears at once and the delete syncs later.
+    override suspend fun delete(listing: Listing): Outcome<Unit> =
+        firestoreWrite({ collection(listing.searchId).document(listing.id).delete() }) {}
 
     override suspend fun retryExtraction(listing: Listing): Outcome<Unit> =
         firestoreWrite(
@@ -224,6 +232,7 @@ internal class FirestoreListingRepository(
         val createdBy: String = "",
         val createdAt: Timestamp? = null,
         val updatedAt: Timestamp? = null,
+        val updatedBy: String? = null,
     )
 
     @Serializable
@@ -283,6 +292,7 @@ internal class FirestoreListingRepository(
         val edited: List<String>,
         val reviewed: Boolean = true,
         val updatedAt: BaseTimestamp = Timestamp.ServerTimestamp,
+        val updatedBy: String,
     )
 
     @Serializable
@@ -354,6 +364,7 @@ internal fun FirestoreListingRepository.ListingFields.toListing(
         reviewed = reviewed,
         createdAt = createdAt?.toInstant(),
         updatedAt = updatedAt?.toInstant(),
+        updatedBy = updatedBy,
     )
 
 internal fun FirestoreListingRepository.FactsFields.toFacts(): ListingFacts =

@@ -70,7 +70,7 @@ Current Gradle modules (see [ADR 0001](docs/adr/0001-firebase-kmp-integration.md
 | `:core:designsystem` | `HomingTheme`: Material 3 colors, typography, shapes, bundled fonts, and tokens (spacing, motion, elevation), implementing [docs/design/design-system.md](docs/design/design-system.md) |
 | `:data:firebase` | Firebase adapters (GitLive) implementing `core.domain` interfaces |
 | `firebase/` | Firestore and Storage Security Rules, and indexes |
-| `functions/` | Cloud Functions (TypeScript): listing extraction ([ADR 0005](docs/adr/0005-listings-and-url-extraction.md)) |
+| `functions/` | Cloud Functions (TypeScript): listing extraction ([ADR 0005](docs/adr/0005-listings-and-url-extraction.md)) and deletion clean-up ([ADR 0007](docs/adr/0007-listing-details-editing-and-deletion.md)) |
 
 ### Modularization rules
 
@@ -118,7 +118,7 @@ Provider SDK types (Firestore snapshots, `FirebaseUser`, provider exceptions, AI
 - Environments: local = Emulator Suite, dev = `gusgol-homing-dev`, prod = not yet created. Client config files are gitignored; see README.
 - Privileged credentials (Admin SDK, service accounts, AI provider keys) never ship in the client.
 
-Initial Firestore shape (a proposal; validate and record in an ADR before implementing each collection; `users/{uid}` is recorded in [ADR 0002](docs/adr/0002-authentication-and-user-profile.md), `searches` and `members` in [ADR 0003](docs/adr/0003-search-data-model-and-membership.md), invitations and membership changes in [ADR 0004](docs/adr/0004-invitations-and-membership-changes.md), listings and URL extraction in [ADR 0005](docs/adr/0005-listings-and-url-extraction.md), image capture and source images in Storage in [ADR 0006](docs/adr/0006-image-capture-and-storage.md)):
+Initial Firestore shape (a proposal; validate and record in an ADR before implementing each collection; `users/{uid}` is recorded in [ADR 0002](docs/adr/0002-authentication-and-user-profile.md), `searches` and `members` in [ADR 0003](docs/adr/0003-search-data-model-and-membership.md), invitations and membership changes in [ADR 0004](docs/adr/0004-invitations-and-membership-changes.md), listings and URL extraction in [ADR 0005](docs/adr/0005-listings-and-url-extraction.md), image capture and source images in Storage in [ADR 0006](docs/adr/0006-image-capture-and-storage.md), listing details, edit audit and deletion in [ADR 0007](docs/adr/0007-listing-details-editing-and-deletion.md)):
 
 ```
 users/{uid}

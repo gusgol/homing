@@ -16,7 +16,6 @@ import com.gusgol.homing.core.domain.listing.ListingFacts
 import com.gusgol.homing.core.domain.listing.ListingRepository
 import com.gusgol.homing.core.domain.listing.ListingType
 import com.gusgol.homing.core.domain.listing.Money
-import com.gusgol.homing.core.domain.listing.SourceType
 import com.gusgol.homing.ui.LoadState
 import com.gusgol.homing.ui.retryableState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,19 +51,6 @@ enum class ReviewField(
     enum class Kind { Text, Money, Decimal, Count }
 }
 
-/** The original screenshot or photo of an image listing. */
-sealed interface SourceImage {
-    data object None : SourceImage
-
-    data object Loading : SourceImage
-
-    class Loaded(
-        val bytes: ByteArray,
-    ) : SourceImage
-
-    data object Failed : SourceImage
-}
-
 data class ReviewUiState(
     val listingType: ListingType? = null,
     val iptuPeriod: IptuPeriod? = null,
@@ -84,6 +70,8 @@ data class ReviewUiState(
 class ListingReviewViewModel(
     private val searchId: String,
     private val listingId: String,
+    /** The signed-in member, recorded as the author of the edit. */
+    private val editorId: String,
     private val listings: ListingRepository,
     private val clock: Clock = Clock.System,
 ) : ViewModel() {
@@ -95,31 +83,22 @@ class ListingReviewViewModel(
     private val mutableState = MutableStateFlow(ReviewUiState())
     val state: StateFlow<ReviewUiState> = mutableState.asStateFlow()
 
-    private val mutableSourceImage = MutableStateFlow<SourceImage>(SourceImage.None)
-    val sourceImage: StateFlow<SourceImage> = mutableSourceImage.asStateFlow()
+    private val sourceImageLoader = SourceImageLoader(viewModelScope, listings)
+    val sourceImage: StateFlow<SourceImage> = sourceImageLoader.state
 
     init {
         viewModelScope.launch {
             listing.collect { loaded ->
                 val value = (loaded as? LoadState.Ready)?.value ?: return@collect
                 fillFrom(value)
-                if (mutableSourceImage.value == SourceImage.None) loadSourceImage()
+                sourceImageLoader.loadOnce(value)
             }
         }
     }
 
-    /** Loads the original image once (and again on retry); nothing for URL listings. */
+    /** Tries the original image again after a failure. */
     fun loadSourceImage() {
-        val current = (listing.value as? LoadState.Ready)?.value ?: return
-        if (current.source.type != SourceType.Image || mutableSourceImage.value == SourceImage.Loading) return
-        mutableSourceImage.value = SourceImage.Loading
-        viewModelScope.launch {
-            mutableSourceImage.value =
-                when (val result = listings.sourceImage(current)) {
-                    is Outcome.Success -> SourceImage.Loaded(result.value)
-                    is Outcome.Failure -> SourceImage.Failed
-                }
-        }
+        (listing.value as? LoadState.Ready)?.value?.let(sourceImageLoader::load)
     }
 
     fun now(): Instant = clock.now()
@@ -193,7 +172,16 @@ class ListingReviewViewModel(
         }
         mutableState.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
-            when (val result = listings.saveFacts(searchId, listingId, facts, current.edited + form.touched)) {
+            when (
+                val result =
+                    listings.saveFacts(
+                        searchId,
+                        listingId,
+                        facts,
+                        current.edited + form.touched,
+                        editorId,
+                    )
+            ) {
                 is Outcome.Success -> mutableState.update { it.copy(saving = false, saved = true) }
                 is Outcome.Failure -> mutableState.update { it.copy(saving = false, error = result.error) }
             }

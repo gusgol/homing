@@ -75,6 +75,7 @@ import com.gusgol.homing.resources.extraction_error_unreachable
 import com.gusgol.homing.resources.extraction_error_unreadable_image
 import com.gusgol.homing.resources.extraction_error_unsupported
 import com.gusgol.homing.resources.review_body
+import com.gusgol.homing.resources.review_edit_title
 import com.gusgol.homing.resources.review_error_title
 import com.gusgol.homing.resources.review_field_address
 import com.gusgol.homing.resources.review_field_area
@@ -155,7 +156,20 @@ fun ListingReviewScreen(
                         Icon(HomingIcons.ArrowBack, contentDescription = stringResource(Res.string.common_back))
                     }
                 },
-                title = { Text(stringResource(Res.string.review_title), style = MaterialTheme.typography.titleLarge) },
+                title = {
+                    Text(
+                        stringResource(
+                            if (listing?.reviewed ==
+                                true
+                            ) {
+                                Res.string.review_edit_title
+                            } else {
+                                Res.string.review_title
+                            },
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
             )
         },
         bottomBar = {
@@ -357,7 +371,7 @@ private fun ReviewTextField(
 }
 
 @Composable
-private fun SectionTitle(title: StringResource) {
+internal fun SectionTitle(title: StringResource) {
     Text(
         text = stringResource(title),
         style = MaterialTheme.typography.titleMedium,
@@ -415,7 +429,7 @@ private fun SourceCard(
 }
 
 @Composable
-private fun SourceImageCard(
+internal fun SourceImageCard(
     image: SourceImage,
     onRetry: () -> Unit,
 ) {
@@ -472,7 +486,7 @@ private fun SourceImageCard(
 }
 
 @Composable
-private fun ExtractionCard(
+internal fun ExtractionCard(
     listing: Listing,
     canRetry: Boolean,
     retrying: Boolean,

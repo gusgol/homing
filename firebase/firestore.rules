@@ -314,14 +314,15 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time;
 
-        // A member reviews or corrects facts.
+        // A member reviews or corrects facts, signing the edit (updatedBy, issue #8).
         function editsFacts() {
           return request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['facts', 'edited', 'reviewed', 'updatedAt'])
+              .hasOnly(['facts', 'edited', 'reviewed', 'updatedAt', 'updatedBy'])
             && validFacts(request.resource.data.facts)
             && validEdited(request.resource.data.edited)
             && request.resource.data.reviewed is bool
-            && request.resource.data.updatedAt == request.time;
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.updatedBy == request.auth.uid;
         }
 
         // A bounded number of retries, once the backend finished or has been stuck for 2 minutes
@@ -341,8 +342,10 @@ service cloud.firestore {
 
         allow update: if isSearchMember(searchId) && (editsFacts() || retriesExtraction());
 
-        // Deleting listings (and their images) arrives with issue #8/#13.
-        allow delete: if false;
+        // Whoever added the listing, or the Search owner, deletes it for everyone. The backend then
+        // deletes its original image and child data (ADR 0007).
+        allow delete: if isSearchMember(searchId)
+          && (resource.data.createdBy == request.auth.uid || isSearchOwner(searchId));
       }
 
       // Invitations (issue #5). The document id is the SHA-256 of a random token carried only by the

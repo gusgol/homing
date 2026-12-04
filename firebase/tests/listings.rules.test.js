@@ -36,7 +36,7 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const fs = ctx.firestore();
-    await setDoc(doc(fs, 'searches/s1'), search('alice', ['alice', 'bob']));
+    await setDoc(doc(fs, 'searches/s1'), search('alice', ['alice', 'bob', 'carol']));
     await setDoc(doc(fs, 'searches/s2'), search('dave', ['dave']));
     await setDoc(doc(fs, 'searches/s1/listings/l1'), stored());
   });
@@ -105,11 +105,12 @@ const facts = {
   location: null,
 };
 
-const edit = (overrides = {}) => ({
+const edit = (uid, overrides = {}) => ({
   facts,
   edited: ['title', 'price'],
   reviewed: true,
   updatedAt: serverTimestamp(),
+  updatedBy: uid,
   ...overrides,
 });
 
@@ -209,11 +210,18 @@ describe('capturing', () => {
 
 describe('reviewing and correcting', () => {
   test('any member saves reviewed facts', async () => {
-    await assertSucceeds(updateDoc(doc(db('bob'), 'searches/s1/listings/l1'), edit()));
+    await assertSucceeds(updateDoc(doc(db('bob'), 'searches/s1/listings/l1'), edit('bob')));
+  });
+
+  test('an edit is signed by its author (updatedBy cannot be spoofed or left out)', async () => {
+    await assertFails(updateDoc(doc(db('bob'), 'searches/s1/listings/l1'), edit('alice')));
+    await assertFails(updateDoc(doc(db('bob'), 'searches/s1/listings/l1'), edit('bob', { updatedBy: null })));
+    const { updatedBy, ...unsigned } = edit('bob');
+    await assertFails(updateDoc(doc(db('bob'), 'searches/s1/listings/l1'), unsigned));
   });
 
   test('a non-member cannot edit', async () => {
-    await assertFails(updateDoc(doc(db('dave'), 'searches/s1/listings/l1'), edit()));
+    await assertFails(updateDoc(doc(db('dave'), 'searches/s1/listings/l1'), edit('dave')));
   });
 
   test('the source, author, provenance, and extraction are immutable for clients', async () => {
@@ -231,11 +239,37 @@ describe('reviewing and correcting', () => {
   });
 
   test('edited lists only fact fields', async () => {
-    await assertFails(updateDoc(doc(db('bob'), 'searches/s1/listings/l1'), edit({ edited: ['createdBy'] })));
+    await assertFails(updateDoc(doc(db('bob'), 'searches/s1/listings/l1'), edit('bob', { edited: ['createdBy'] })));
   });
 
-  test('deleting is not allowed yet', async () => {
-    await assertFails(deleteDoc(doc(db('alice'), 'searches/s1/listings/l1')));
+});
+
+describe('deleting', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'searches/s1/listings/byBob'), { ...stored(), createdBy: 'bob' }),
+    );
+  });
+
+  test('whoever added a listing deletes it', async () => {
+    await assertSucceeds(deleteDoc(doc(db('bob'), 'searches/s1/listings/byBob')));
+  });
+
+  test('the Search owner deletes any listing in it', async () => {
+    await assertSucceeds(deleteDoc(doc(db('alice'), 'searches/s1/listings/byBob')));
+  });
+
+  test("other members cannot delete someone else's listing", async () => {
+    await assertFails(deleteDoc(doc(db('carol'), 'searches/s1/listings/byBob')));
+    await assertFails(deleteDoc(doc(db('bob'), 'searches/s1/listings/l1')));
+  });
+
+  test('non-members cannot delete, even a listing they once added', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'searches/s1/listings/byDave'), { ...stored(), createdBy: 'dave' }),
+    );
+    await assertFails(deleteDoc(doc(db('dave'), 'searches/s1/listings/byDave')));
+    await assertFails(deleteDoc(doc(db(null), 'searches/s1/listings/byBob')));
   });
 });
 

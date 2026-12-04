@@ -143,3 +143,27 @@ Data model, Storage path, rules, backend and retention: [ADR 0006](adr/0006-imag
 - **Simulator note:** the iOS photo picker runs out of process, so automated screenshots don't show it. I
   verified the full flow (pick → preview → save → review with the original image and the "unavailable"
   message) on the iOS simulator against the emulators.
+
+## 08 — Listing details and manual editing (#8)
+
+Details, edit audit and deletion: [ADR 0007](adr/0007-listing-details-editing-and-deletion.md).
+
+- **Tapping a listing opens a read-only detail screen.** The pencil opens the existing review form as the
+  editor (*Editar imóvel* once reviewed). There is no Stitch screen for this; I followed the existing
+  cards and typography.
+- **Unknown values say *Não informado*.** Zero is shown as `0` (e.g. "Vagas 0"), so "no parking" and
+  "unknown" never look alike.
+- **Values the AI suggested** carry *Sugerido automaticamente, confira*. A note says when automatic values
+  are still unconfirmed.
+- **Who may delete:** whoever added the listing, or the Search owner. Everyone else can edit but not
+  delete someone else's capture. This is enforced in the Security Rules.
+- **Deletion asks first,** then the backend clears the original image and future ratings and comments.
+  - Until Functions are deployed (Blaze), a delete in dev leaves the image in Storage.
+  - The emulators run the full cascade, and the E2E test checks it.
+- **Edits are signed** (`updatedBy`, required by the rules). The screen shows *Adicionado por …* and
+  *Editado por …* with relative times. Former members appear as "um participante".
+- **Listing photos come straight from the portal** (https only) through Coil 3. Coil is the only new
+  dependency, and #9's cards will reuse it.
+  - The Compose compatibility check warns that Coil was built against an older skiko.
+  - Photos load fine on the iOS simulator. I'll revisit when Coil ships a newer build.
+- ***Abrir anúncio* uses the system browser.**

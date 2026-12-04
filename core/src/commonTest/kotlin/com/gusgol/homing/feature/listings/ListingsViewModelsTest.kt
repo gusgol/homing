@@ -133,7 +133,7 @@ class ListingsViewModelsTest {
     fun reviewFillsExtractedFactsButNeverOverwritesTyping() =
         runTest(dispatcher) {
             listings.seed(listing("l1"))
-            val vm = ListingReviewViewModel("s1", "l1", listings)
+            val vm = ListingReviewViewModel("s1", "l1", "bob", listings)
             vm.listing.launchIn(backgroundScope)
             advanceUntilIdle()
 
@@ -176,7 +176,7 @@ class ListingsViewModelsTest {
             listings.seed(
                 listing("l1", facts = ListingFacts(title = "Apto", bedrooms = 2), edited = setOf(FactField.City)),
             )
-            val vm = ListingReviewViewModel("s1", "l1", listings)
+            val vm = ListingReviewViewModel("s1", "l1", "bob", listings)
             vm.listing.launchIn(backgroundScope)
             advanceUntilIdle()
 
@@ -192,13 +192,14 @@ class ListingsViewModelsTest {
             assertEquals(Money(85_000_000), saved.price)
             assertEquals(2, saved.bedrooms)
             assertEquals("Apto", saved.title)
+            assertEquals("bob", (vm.listing.value as com.gusgol.homing.ui.LoadState.Ready).value!!.updatedBy)
         }
 
     @Test
     fun reviewRejectsInvalidNumbersWithoutSaving() =
         runTest(dispatcher) {
             listings.seed(listing("l1"))
-            val vm = ListingReviewViewModel("s1", "l1", listings)
+            val vm = ListingReviewViewModel("s1", "l1", "bob", listings)
             vm.listing.launchIn(backgroundScope)
             advanceUntilIdle()
 
@@ -218,7 +219,7 @@ class ListingsViewModelsTest {
     fun retryAsksForAnotherAttempt() =
         runTest(dispatcher) {
             listings.seed(listing("l1", extraction = Extraction(ExtractionStatus.Failed, 1, null, null)))
-            val vm = ListingReviewViewModel("s1", "l1", listings)
+            val vm = ListingReviewViewModel("s1", "l1", "bob", listings)
             vm.listing.launchIn(backgroundScope)
             advanceUntilIdle()
             vm.retryExtraction()
@@ -338,14 +339,14 @@ class ListingsViewModelsTest {
                 capture.state.value.saved!!
                     .listingId
 
-            val vm = ListingReviewViewModel("s1", id, listings)
+            val vm = ListingReviewViewModel("s1", id, "bob", listings)
             vm.listing.launchIn(backgroundScope)
             advanceUntilIdle()
             val loaded = assertIs<SourceImage.Loaded>(vm.sourceImage.value)
             assertTrue(loaded.bytes.contentEquals(jpeg))
 
             listings.seed(listing("url"))
-            val urlReview = ListingReviewViewModel("s1", "url", listings)
+            val urlReview = ListingReviewViewModel("s1", "url", "bob", listings)
             urlReview.listing.launchIn(backgroundScope)
             advanceUntilIdle()
             assertEquals(SourceImage.None, urlReview.sourceImage.value)

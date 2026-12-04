@@ -77,10 +77,20 @@ class FakeListingRepository : ListingRepository {
         listingId: String,
         facts: ListingFacts,
         edited: Set<FactField>,
+        editorId: String,
     ): Outcome<Unit> {
         writeError?.let { return Outcome.Failure(it) }
         savedEdits += edited
-        update(listingId) { it.copy(facts = facts, edited = edited, reviewed = true) }
+        update(listingId) { it.copy(facts = facts, edited = edited, reviewed = true, updatedBy = editorId) }
+        return Outcome.Success(Unit)
+    }
+
+    val deleted = mutableListOf<String>()
+
+    override suspend fun delete(listing: Listing): Outcome<Unit> {
+        writeError?.let { return Outcome.Failure(it) }
+        deleted += listing.id
+        store.value = store.value - listing.id
         return Outcome.Success(Unit)
     }
 

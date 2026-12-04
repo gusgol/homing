@@ -12,6 +12,7 @@ import com.gusgol.homing.core.domain.listing.CapturedUrl
 import com.gusgol.homing.core.domain.listing.ExtractionError
 import com.gusgol.homing.core.domain.listing.ExtractionStatus
 import com.gusgol.homing.core.domain.listing.FactField
+import com.gusgol.homing.core.domain.listing.ListingFacts
 import com.gusgol.homing.core.domain.listing.Money
 import com.gusgol.homing.core.domain.listing.SourceType
 import com.gusgol.homing.core.domain.search.InviteLink
@@ -26,6 +27,7 @@ import com.gusgol.homing.data.firebase.firestoreMembershipRepository
 import com.gusgol.homing.data.firebase.firestoreSearchRepository
 import com.gusgol.homing.data.firebase.firestoreUserProfileRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -197,7 +199,7 @@ class FirebaseEmulatorSmokeTest {
         // Manual entry is never blocked by a failed extraction.
         val facts = failed.facts.copy(title = "Apartamento 2 dormitórios", price = Money(85_000_000), bedrooms = 2)
         val edited = setOf(FactField.Title, FactField.Price, FactField.Bedrooms)
-        assertEquals(Outcome.Success(Unit), listings.saveFacts(searchId, id, facts, edited))
+        assertEquals(Outcome.Success(Unit), listings.saveFacts(searchId, id, facts, edited, ana.uid))
         val saved = assertNotNull(listings.listing(searchId, id).first { it?.reviewed == true })
         assertEquals(Money(85_000_000), saved.facts.price)
         assertEquals(edited, saved.edited)
@@ -242,6 +244,41 @@ class FirebaseEmulatorSmokeTest {
         val bruno = assertIs<AuthResult.Success>(auth.signUp("Bruno", "bruno-img-$suffix@example.test", password)).user
         assertIs<Outcome.Failure>(listings.sourceImage(failed))
         assertIs<Outcome.Failure>(listings.captureImage(searchId, bruno, image))
+        auth.signOut()
+    }
+
+    @Test
+    fun anEditIsSignedAndDeletingAListingRemovesItsImageForEveryone() =
+        runTest(timeout = 120.seconds) { withContext(Dispatchers.Default) { deletionScenario() } }
+
+    private suspend fun deletionScenario() {
+        auth.signOut()
+        val password = "password-123"
+        val suffix = Random.nextInt(0, Int.MAX_VALUE)
+        val ana = assertIs<AuthResult.Success>(auth.signUp("Ana", "ana-del-$suffix@example.test", password)).user
+        val searchId = assertIs<Outcome.Success<String>>(searches.create(ana, SearchDraft("Deleting", null))).value
+        val bytes =
+            byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(1024) { it.toByte() }
+        val image = assertIs<CapturedImage.Result.Valid>(CapturedImage.from(bytes)).image
+        val id = assertIs<Outcome.Success<String>>(listings.captureImage(searchId, ana, image)).value
+        val captured =
+            withTimeout(60.seconds) {
+                listings.listing(searchId, id).first { it?.extraction?.status == ExtractionStatus.Failed }
+            }!!
+
+        // Editing records who edited, through the real Security Rules.
+        assertIs<Outcome.Success<Unit>>(
+            listings.saveFacts(searchId, id, ListingFacts(title = "Casa"), setOf(FactField.Title), ana.uid),
+        )
+        val edited = withTimeout(30.seconds) { listings.listing(searchId, id).first { it?.updatedBy == ana.uid } }!!
+        assertEquals("Casa", edited.facts.title)
+
+        // Deleting removes the listing, and the backend then deletes its original image.
+        assertIs<Outcome.Success<Unit>>(listings.delete(edited))
+        withTimeout(30.seconds) { listings.listing(searchId, id).first { it == null } }
+        withTimeout(60.seconds) {
+            while (listings.sourceImage(captured) is Outcome.Success) delay(1_000)
+        }
         auth.signOut()
     }
 }
