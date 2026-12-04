@@ -42,3 +42,6 @@ fun openUrl(url: String): Boolean = AppGraph.dependencies.pendingInvites.open(ur
 
 /** Text shared into the app (a listing link, usually inside a message); opens the capture screen. */
 fun shareText(text: String): Boolean = AppGraph.dependencies.pendingShares.share(text)
+
+/** An image shared into the app (a screenshot of a listing); opens the capture screen. */
+fun shareImage(bytes: ByteArray): Boolean = AppGraph.dependencies.pendingShares.shareImage(bytes)

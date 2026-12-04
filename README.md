@@ -85,14 +85,14 @@ Emulator-backed end-to-end test (needs a running Android emulator or device): si
 
 ```bash
 npm --prefix functions ci && npm --prefix functions run build
-firebase emulators:exec --only auth,firestore,functions "./gradlew :androidApp:connectedDevDebugAndroidTest"
+firebase emulators:exec --only auth,firestore,storage,functions "./gradlew :androidApp:connectedDevDebugAndroidTest"
 ```
 
-It also captures a listing URL and checks that the extraction function fails cleanly (the URL is kept) and that facts can be entered by hand.
+It also captures a listing URL and checks that the extraction function fails cleanly (the URL is kept) and that facts can be entered by hand. It also captures a listing image: only members can read it, and with AI off the listing is kept for manual entry.
 
 ## Security Rules tests
 
-Firestore rules (`firebase/firestore.rules`) are tested against the emulator with a `demo-` project, so no credentials are needed. Requires Node.js and Java 21. Runs in CI.
+Firestore and Storage rules (`firebase/firestore.rules`, `firebase/storage.rules`) are tested against the emulators with a `demo-` project, so no credentials are needed. Requires Node.js and Java 21. Runs in CI.
 
 ```bash
 cd firebase/tests && npm ci && npm run test:emulator
@@ -114,7 +114,15 @@ firebase deploy --only functions --project gusgol-homing-dev
 
 ## Sharing to Homing
 
-Android: the app accepts shared text (`ACTION_SEND`, `text/plain`), so "Share → Homing" works from any browser or messenger. iOS: the `HomingShare` share extension saves the shared link in the App Group `HOMING_APP_GROUP` (`group.com.gusgol.homing.dev` in Debug), and the app opens the capture screen when it becomes active. Running it on a device needs a signing team with that App Group registered; the simulator works without one.
+Android: the app accepts shared text (`ACTION_SEND`, `text/plain`) and images (`image/*`), so "Share → Homing" works from any browser or messenger. iOS: the `HomingShare` share extension saves the shared link or image in the App Group `HOMING_APP_GROUP` (`group.com.gusgol.homing.dev` in Debug), and the app opens the capture screen when it becomes active. Running it on a device needs a signing team with that App Group registered; the simulator works without one.
+
+## Image capture
+
+Screenshots and photos are re-encoded to JPEG (max 2048 px) and stored at `searches/{searchId}/listings/{listingId}/source/original.jpg` ([ADR 0006](docs/adr/0006-image-capture-and-storage.md)). The real dev project needs Cloud Storage set up (Firebase console → Storage → Get started); then deploy its rules:
+
+```bash
+firebase deploy --only storage --project gusgol-homing-dev
+```
 
 ## Authentication
 

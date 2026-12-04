@@ -3,7 +3,10 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { defineString } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
-import { extractListing } from './extract.js';
+import { getStorage } from 'firebase-admin/storage';
+import { ExtractionError } from './errors.js';
+import { type ExtractionOutcome, extractListing } from './extract.js';
+import { MAX_IMAGE_BYTES, imagePath, readImageListing } from './image.js';
 import { canClaim, outcomeUpdate, quotaDecision, shouldExtract, type StoredListing } from './listing-store.js';
 import { assertRobotsAllow } from './robots.js';
 import { type FetchPolicy, safeFetch } from './safe-fetch.js';
@@ -68,24 +71,20 @@ export const extractListingFacts = onDocumentWritten(
       return;
     }
 
-    const url = after!.source?.url ?? '';
     const ai =
       aiExtraction.value() === 'vertex'
         ? vertexModel({ project: process.env.GCLOUD_PROJECT ?? '', location: aiLocation.value(), model: aiModel.value() })
         : undefined;
-    const outcome = await extractListing(url, {
-      fetchPage: async (target) => {
-        // Ask robots.txt before fetching; a redirect to another site is checked against that site too
-        // (and its page discarded if disallowed).
-        const requested = parsePublicUrl(target);
-        await assertRobotsAllow(requested, POLICY, AGENT_TOKEN);
-        const page = await safeFetch(requested.toString(), POLICY);
-        if (page.finalUrl.origin !== requested.origin) await assertRobotsAllow(page.finalUrl, POLICY, AGENT_TOKEN);
-        return page;
-      },
-      ai,
-      log: (message, data) => logger.warn(message, { ...ids, ...data }),
-    });
+    const log = (message: string, data?: Record<string, unknown>) => logger.warn(message, { ...ids, ...data });
+    const outcome: ExtractionOutcome =
+      after!.source?.type === 'image'
+        ? await readImageListing({
+            // The path is derived from the ids, never read from the document.
+            loadImage: () => downloadImage(imagePath(ids.searchId, ids.listingId)),
+            ai,
+            log,
+          })
+        : await extractUrl(after!.source?.url ?? '', ai, log);
 
     await db.runTransaction(async (tx) => {
       const current = (await tx.get(ref)).data() as StoredListing | undefined;
@@ -97,7 +96,7 @@ export const extractListingFacts = onDocumentWritten(
         updatedAt: FieldValue.serverTimestamp(),
       });
     });
-    // Never log the URL or page content (it may carry personal data in query parameters).
+    // Never log the URL, page content or image (they may carry personal data).
     logger.info('Extraction finished', {
       ...ids,
       status: outcome.status,
@@ -106,3 +105,34 @@ export const extractListingFacts = onDocumentWritten(
     });
   },
 );
+
+function extractUrl(
+  url: string,
+  ai: ReturnType<typeof vertexModel> | undefined,
+  log: (message: string, data?: Record<string, unknown>) => void,
+) {
+  return extractListing(url, {
+    fetchPage: async (target) => {
+      // Ask robots.txt before fetching; a redirect to another site is checked against that site too
+      // (and its page discarded if disallowed).
+      const requested = parsePublicUrl(target);
+      await assertRobotsAllow(requested, POLICY, AGENT_TOKEN);
+      const page = await safeFetch(requested.toString(), POLICY);
+      if (page.finalUrl.origin !== requested.origin) await assertRobotsAllow(page.finalUrl, POLICY, AGENT_TOKEN);
+      return page;
+    },
+    ai,
+    log,
+  });
+}
+
+/** Downloads a source image, refusing anything over the size limit before reading it. */
+async function downloadImage(path: string): Promise<Buffer> {
+  const file = getStorage().bucket().file(path);
+  const [exists] = await file.exists();
+  if (!exists) throw new ExtractionError('unreadable_image', 'Source image missing');
+  const [metadata] = await file.getMetadata();
+  if (Number(metadata.size ?? 0) > MAX_IMAGE_BYTES) throw new ExtractionError('unreadable_image', 'Too large');
+  const [bytes] = await file.download();
+  return bytes;
+}

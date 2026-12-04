@@ -126,13 +126,15 @@ data class JoinSearchDestination(
 data object OpenInviteDestination : NavKey
 
 /**
- * Captures a listing link: into [searchId] when adding from a Search, or into a Search the person picks
- * when [sharedText] came from another app.
+ * Captures a listing from a link or an image: into [searchId] when adding from a Search, or into a Search
+ * the person picks when [sharedText] or a shared image ([sharedImage], held by PendingShares) came from
+ * another app.
  */
 @Serializable
 data class CaptureDestination(
     val searchId: String? = null,
     val sharedText: String? = null,
+    val sharedImage: Boolean = false,
 ) : NavKey
 
 /** Review and correct a listing's facts. */
@@ -266,6 +268,11 @@ fun SignedInNavHost(
             pendingInvites.consume(link)
         }
     }
+    val pendingImage by pendingShares.image.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingImage) {
+        // The capture screen takes the image itself (it's too large for a back-stack key).
+        if (pendingImage != null) backStack.add(CaptureDestination(sharedImage = true))
+    }
     val pendingShare by pendingShares.text.collectAsStateWithLifecycle()
     LaunchedEffect(pendingShare) {
         pendingShare?.let { text ->
@@ -320,7 +327,16 @@ fun SignedInNavHost(
                     entry<CaptureDestination> { key ->
                         CaptureScreen(
                             viewModel =
-                                viewModel { CaptureViewModel(user, key.searchId, key.sharedText, searches, listings) },
+                                viewModel {
+                                    CaptureViewModel(
+                                        user,
+                                        key.searchId,
+                                        key.sharedText,
+                                        searches,
+                                        listings,
+                                        sharedImage = if (key.sharedImage) pendingShares.takeImage() else null,
+                                    )
+                                },
                             onBack = { backStack.back() },
                             onSaved = { saved ->
                                 backStack.removeLastOrNull()

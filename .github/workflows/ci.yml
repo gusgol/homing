@@ -72,7 +72,7 @@ jobs:
       - name: Install (pinned firebase-tools and rules-unit-testing)
         run: npm ci --no-audit --no-fund
 
-      - name: Firestore rules tests on the emulator (demo project, no credentials)
+      - name: Firestore and Storage rules tests on the emulators (demo project, no credentials)
         run: npm run test:emulator
 
   functions:

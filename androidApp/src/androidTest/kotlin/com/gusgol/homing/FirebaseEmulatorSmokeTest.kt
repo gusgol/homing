@@ -7,11 +7,13 @@ import com.gusgol.homing.core.domain.auth.AuthResult
 import com.gusgol.homing.core.domain.auth.ProfileBootstrapResult
 import com.gusgol.homing.core.domain.auth.SessionValidity
 import com.gusgol.homing.core.domain.backend.BackendHealth
+import com.gusgol.homing.core.domain.listing.CapturedImage
 import com.gusgol.homing.core.domain.listing.CapturedUrl
 import com.gusgol.homing.core.domain.listing.ExtractionError
 import com.gusgol.homing.core.domain.listing.ExtractionStatus
 import com.gusgol.homing.core.domain.listing.FactField
 import com.gusgol.homing.core.domain.listing.Money
+import com.gusgol.homing.core.domain.listing.SourceType
 import com.gusgol.homing.core.domain.search.InviteLink
 import com.gusgol.homing.core.domain.search.InviteToken
 import com.gusgol.homing.core.domain.search.MemberRole
@@ -36,11 +38,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * End-to-end against the Firebase Emulator Suite on the host (Auth, Firestore, and the real Security Rules).
- * Run with: firebase emulators:exec --only auth,firestore,functions "./gradlew :androidApp:connectedDevDebugAndroidTest"
+ * Run with: firebase emulators:exec --only auth,firestore,storage,functions "./gradlew :androidApp:connectedDevDebugAndroidTest"
  * (build the functions first: npm --prefix functions run build).
  */
 @RunWith(AndroidJUnit4::class)
@@ -204,6 +207,41 @@ class FirebaseEmulatorSmokeTest {
         val bruno = assertIs<AuthResult.Success>(auth.signUp("Bruno", "bruno-l-$suffix@example.test", password)).user
         assertNull(listings.listing(searchId, id).first())
         assertIs<Outcome.Failure>(listings.captureUrl(searchId, bruno, url))
+        auth.signOut()
+    }
+
+    @Test
+    fun aCapturedImageIsStoredForMembersOnlyAndKeptWithoutAutomaticReading() =
+        runTest(timeout = 120.seconds) { withContext(Dispatchers.Default) { imageScenario() } }
+
+    private suspend fun imageScenario() {
+        auth.signOut()
+        val password = "password-123"
+        val suffix = Random.nextInt(0, Int.MAX_VALUE)
+        val ana = assertIs<AuthResult.Success>(auth.signUp("Ana", "ana-img-$suffix@example.test", password)).user
+        val searchId = assertIs<Outcome.Success<String>>(searches.create(ana, SearchDraft("Images", null))).value
+
+        // A synthetic JPEG-shaped payload; with AI reading off the backend never decodes it.
+        val bytes =
+            byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(2048) { it.toByte() }
+        val image = assertIs<CapturedImage.Result.Valid>(CapturedImage.from(bytes)).image
+        val id = assertIs<Outcome.Success<String>>(listings.captureImage(searchId, ana, image)).value
+
+        val failed =
+            withTimeout(60.seconds) {
+                listings.listing(searchId, id).first { it?.extraction?.status == ExtractionStatus.Failed }
+            }
+        assertNotNull(failed)
+        assertEquals(SourceType.Image, failed.source.type)
+        assertEquals(ExtractionError.Unavailable, failed.extraction.error)
+        val stored = assertIs<Outcome.Success<ByteArray>>(listings.sourceImage(failed)).value
+        assertTrue(stored.contentEquals(bytes), "the original image is kept as uploaded")
+
+        // A non-member can neither read the image nor upload into the Search.
+        auth.signOut()
+        val bruno = assertIs<AuthResult.Success>(auth.signUp("Bruno", "bruno-img-$suffix@example.test", password)).user
+        assertIs<Outcome.Failure>(listings.sourceImage(failed))
+        assertIs<Outcome.Failure>(listings.captureImage(searchId, bruno, image))
         auth.signOut()
     }
 }

@@ -8,10 +8,17 @@ import type { AiModel } from './ai.js';
 export function vertexModel(options: { project: string; location: string; model: string }): AiModel {
   const ai = new GoogleGenAI({ vertexai: true, project: options.project, location: options.location });
   return {
-    async complete({ system, user }) {
+    async complete({ system, user, image }) {
       const response = await ai.models.generateContent({
         model: options.model,
-        contents: user,
+        contents: image
+          ? [
+              {
+                role: 'user',
+                parts: [{ inlineData: { mimeType: image.mimeType, data: image.data.toString('base64') } }, { text: user }],
+              },
+            ]
+          : user,
         config: {
           systemInstruction: system,
           temperature: 0,

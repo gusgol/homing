@@ -276,18 +276,31 @@ service cloud.firestore {
 
         allow read: if isSearchMember(searchId);
 
-        // Captured from a URL by a member: the original URL is stored at once and extraction starts
-        // pending, so a failed extraction never loses the source.
+        function validUrlSource(source) {
+          return source.keys().hasAll(['type', 'url', 'host', 'capturedBy', 'capturedAt'])
+            && source.keys().hasOnly(['type', 'url', 'host', 'capturedBy', 'capturedAt'])
+            && source.type == 'url'
+            && source.url is string
+            && source.url.size() <= 2048
+            && source.url.matches('^https?://[^\\s]+$')
+            && source.host is string
+            && source.host.size() <= 253;
+        }
+
+        // The image is uploaded first (storage.rules); its path is fixed per listing (ADR 0006).
+        function validImageSource(source) {
+          return source.keys().hasAll(['type', 'imagePath', 'capturedBy', 'capturedAt'])
+            && source.keys().hasOnly(['type', 'imagePath', 'capturedBy', 'capturedAt'])
+            && source.type == 'image'
+            && source.imagePath == 'searches/' + searchId + '/listings/' + listingId + '/source/original.jpg';
+        }
+
+        // Captured from a URL or an image by a member: the original is stored at once and extraction
+        // starts pending, so a failed extraction never loses the source.
         allow create: if isSearchMember(searchId)
           && request.resource.data.keys().hasAll(listingKeys())
           && request.resource.data.keys().hasOnly(listingKeys())
-          && request.resource.data.source.keys().hasOnly(['type', 'url', 'host', 'capturedBy', 'capturedAt'])
-          && request.resource.data.source.type == 'url'
-          && request.resource.data.source.url is string
-          && request.resource.data.source.url.size() <= 2048
-          && request.resource.data.source.url.matches('^https?://[^\\s]+$')
-          && request.resource.data.source.host is string
-          && request.resource.data.source.host.size() <= 253
+          && (validUrlSource(request.resource.data.source) || validImageSource(request.resource.data.source))
           && request.resource.data.source.capturedBy == request.auth.uid
           && request.resource.data.source.capturedAt == request.time
           && request.resource.data.extraction == {

@@ -92,7 +92,7 @@ enum class FactSource {
     /** Patterns in the page's visible text. */
     Text,
 
-    /** The AI extractor, only accepted with a quote found in the page. Worth a second look. */
+    /** The AI extractor: from a page only with a quote found in it; from an image, read by a vision model. Worth a second look. */
     Ai,
 }
 
@@ -103,6 +103,8 @@ data class ListingSource(
     /** The original URL, kept even when extraction fails. */
     val url: String?,
     val host: String?,
+    /** Storage path of the original screenshot or photo, for [SourceType.Image]. */
+    val imagePath: String? = null,
     val capturedBy: String,
     /** Null only while the capture waits for the server timestamp. */
     val capturedAt: Instant?,
@@ -126,6 +128,12 @@ enum class ExtractionError {
     Unreachable,
     RateLimited,
     NothingFound,
+
+    /** The image could not be read (corrupt, unsupported format or too large). */
+    UnreadableImage,
+
+    /** Automatic reading isn't turned on for this kind of source; facts are entered by hand. */
+    Unavailable,
     Internal,
 }
 
@@ -208,6 +216,19 @@ interface ListingRepository {
         facts: ListingFacts,
         edited: Set<FactField>,
     ): Outcome<Unit>
+
+    /**
+     * Uploads a screenshot or photo (already compressed, see [CapturedImage]) and saves it as a new
+     * listing; the backend then reads it. Needs a connection: the upload is not queued offline.
+     */
+    suspend fun captureImage(
+        searchId: String,
+        user: AuthUser,
+        image: CapturedImage,
+    ): Outcome<String>
+
+    /** The original image of an image listing, for display. */
+    suspend fun sourceImage(listing: Listing): Outcome<ByteArray>
 
     /** Asks the backend to read the source again (see [Extraction.canRetry]). */
     suspend fun retryExtraction(listing: Listing): Outcome<Unit>

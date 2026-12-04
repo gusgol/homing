@@ -14,7 +14,7 @@ export const AI_FIELDS = [
   'title', 'price', 'condoFee', 'iptu', 'areaM2', 'bedrooms', 'suites', 'bathrooms', 'parkingSpaces',
   'address', 'neighborhood', 'city', 'state',
 ] as const satisfies readonly FactKey[];
-type AiField = (typeof AI_FIELDS)[number];
+export type AiField = (typeof AI_FIELDS)[number];
 
 export const MAX_AI_INPUT_CHARS = 20_000;
 
@@ -34,7 +34,13 @@ export type AiAnswer = z.infer<typeof aiAnswerSchema>;
 
 /** A model call. The production one is Gemini on Vertex AI (vertex.ts); tests use fakes. */
 export interface AiModel {
-  complete(request: { system: string; user: string; fields: readonly AiField[] }): Promise<unknown>;
+  complete(request: {
+    system: string;
+    user: string;
+    fields: readonly AiField[];
+    /** A screenshot or photo to read (image captures, issue #7). */
+    image?: { mimeType: string; data: Buffer };
+  }): Promise<unknown>;
 }
 
 export const SYSTEM_PROMPT = [
@@ -45,7 +51,7 @@ export const SYSTEM_PROMPT = [
   'Money is in Brazilian reais. Areas are in square metres. Leave out anything not stated.',
 ].join(' ');
 
-const normalize = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+export const normalize = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
 const digits = (text: string) => text.replace(/\D/g, '');
 
 /**
@@ -80,7 +86,7 @@ export async function fillWithAi(model: AiModel, sheet: FactSheet, pageText: str
   return accepted;
 }
 
-function normalizeValue(field: AiField, value: string | number, evidence: string): unknown {
+export function normalizeValue(field: AiField, value: string | number, evidence: string): unknown {
   switch (field) {
     case 'price':
     case 'condoFee':

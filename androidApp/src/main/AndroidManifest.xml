@@ -36,6 +36,14 @@
 
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- Screenshots and photos of listings (issue #7). Only content:// streams are read. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
     </application>
 

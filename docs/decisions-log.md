@@ -111,3 +111,35 @@ Data model, rules and backend: [ADR 0005](adr/0005-listings-and-url-extraction.m
   geocoded in #10.
 - **`functions/.env` is committed:** it holds only non-secret parameters, so deploys and emulators don't
   prompt. Secrets never go there.
+
+## 07 — Capture a listing from a screenshot or photo (#7)
+
+Data model, Storage path, rules, backend and retention: [ADR 0006](adr/0006-image-capture-and-storage.md).
+
+- **Photo picker, no camera:** screenshots are already in the photo library. The system picker (Android
+  `PickVisualMedia`, iOS `PHPicker`) needs no permission prompt. An in-app camera can come later if you
+  want it.
+- **The image is re-encoded on the phone:** JPEG at most 2048 px, quality 85, at most 5 MB. That keeps
+  uploads small and strips EXIF metadata (GPS, device) before anything leaves the phone.
+- **Upload first, then the listing:** a listing never points at a missing image. The upload is not
+  queued offline (unlike URL captures). Without a connection you get an error and the picked image stays
+  on screen to try again.
+- **The original is kept** next to the review form (*Imagem original*) for as long as the listing
+  exists. It is deleted with the listing or Search (#13). Uploads whose listing was never created are
+  orphans; their clean-up job is a #13 follow-up.
+- **Reading the image needs AI:** a screenshot has no structured data, so it can only be read by the
+  vision model (Gemini, still off by default). With AI off, the listing is saved and shows
+  "A leitura automática ainda não está ativada" so you fill it in by hand. *Tentar novamente* stays
+  available, because it works once AI is turned on (max 3 attempts).
+- **Storage is not set up in gusgol-homing-dev (your action):** deploying `storage.rules` failed with
+  "Firebase Storage has not been set up". Open Firebase console → Storage → *Get started* (new projects
+  may need Blaze), then run `firebase deploy --only storage --project gusgol-homing-dev`. Until then, image
+  capture fails to upload in dev; it works fully on the emulators. The Firestore rules (which accept
+  image listings) are deployed.
+- **Sharing images into Homing:** Android accepts `image/*` shares. On iOS the share extension writes the
+  image to the App Group, like links in #6.
+- **No Stitch screen for image capture:** I added an "ou" separator and a *Escolher captura de tela ou
+  foto* button to the existing capture screen, with a preview and *Remover imagem*.
+- **Simulator note:** the iOS photo picker runs out of process, so automated screenshots don't show it. I
+  verified the full flow (pick → preview → save → review with the original image and the "unavailable"
+  message) on the iOS simulator against the emulators.

@@ -22,7 +22,10 @@ struct iOSApp: App {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             // A link saved by the share extension (HomingShare) opens the capture screen.
-            if phase == .active, let text = PendingShareInbox.take() {
+            guard phase == .active else { return }
+            if let image = PendingShareInbox.takeImage() {
+                _ = ShareImageKt.shareImageData(data: image)
+            } else if let text = PendingShareInbox.take() {
                 _ = AppBackendKt.shareText(text: text)
             }
         }
@@ -32,13 +35,30 @@ struct iOSApp: App {
 /// Reads what the share extension saved in the app group (HomingShare/PendingShare.swift writes it).
 enum PendingShareInbox {
     private static let key = "pendingShareText"
+    private static let imageFile = "pending-share-image"
+
+    private static var group: String? {
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "HomingAppGroup") as? String, !group.isEmpty else {
+            return nil
+        }
+        return group
+    }
 
     static func take() -> String? {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "HomingAppGroup") as? String, !group.isEmpty,
-              let defaults = UserDefaults(suiteName: group),
-              let text = defaults.string(forKey: key)
+        guard let group, let defaults = UserDefaults(suiteName: group), let text = defaults.string(forKey: key)
         else { return nil }
         defaults.removeObject(forKey: key)
         return text
+    }
+
+    /// The shared image, removed from the container once read.
+    static func takeImage() -> Data? {
+        guard let group,
+              let file = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
+                  .appendingPathComponent(imageFile),
+              let data = try? Data(contentsOf: file)
+        else { return nil }
+        try? FileManager.default.removeItem(at: file)
+        return data
     }
 }

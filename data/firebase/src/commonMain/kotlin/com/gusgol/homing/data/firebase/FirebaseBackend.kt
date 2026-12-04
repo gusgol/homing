@@ -4,6 +4,7 @@ import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.firestore
+import dev.gitlive.firebase.storage.FirebaseStorage
 import dev.gitlive.firebase.storage.storage
 
 /** Emulator Suite ports. Keep in sync with `firebase.json`. */
@@ -31,6 +32,8 @@ object FirebaseBackend {
         Firebase.storage.useEmulator(host, FirebaseEmulatorPorts.STORAGE)
         emulatorHost = host
     }
+
+    internal val storage: FirebaseStorage get() = Firebase.storage
 
     /** The Firestore instance to use now. Never cache it: [clearLocalData] replaces it. */
     internal val firestore: FirebaseFirestore get() = Firebase.firestore

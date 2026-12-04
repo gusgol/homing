@@ -17,12 +17,14 @@ import com.gusgol.homing.core.designsystem.theme.tabularNumbers
 import com.gusgol.homing.core.domain.listing.BrNumbers
 import com.gusgol.homing.core.domain.listing.ExtractionStatus
 import com.gusgol.homing.core.domain.listing.Listing
+import com.gusgol.homing.core.domain.listing.SourceType
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.listing_bedrooms
 import com.gusgol.homing.resources.listing_needs_review
 import com.gusgol.homing.resources.listing_parking
 import com.gusgol.homing.resources.listing_read_failed
 import com.gusgol.homing.resources.listing_reading
+import com.gusgol.homing.resources.listing_source_image
 import com.gusgol.homing.resources.listing_untitled
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -73,6 +75,13 @@ internal fun ListingCard(
                 Text(
                     text = metrics.joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium.tabularNumbers(),
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            if (listing.source.type == SourceType.Image) {
+                Text(
+                    text = stringResource(Res.string.listing_source_image),
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
                 )
             }

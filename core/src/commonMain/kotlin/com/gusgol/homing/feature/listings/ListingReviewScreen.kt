@@ -1,5 +1,7 @@
 package com.gusgol.homing.feature.listings
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -29,9 +32,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -49,8 +55,10 @@ import com.gusgol.homing.core.domain.listing.FactSource
 import com.gusgol.homing.core.domain.listing.IptuPeriod
 import com.gusgol.homing.core.domain.listing.Listing
 import com.gusgol.homing.core.domain.listing.ListingType
+import com.gusgol.homing.core.domain.listing.SourceType
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.common_back
+import com.gusgol.homing.resources.common_retry
 import com.gusgol.homing.resources.extraction_error_blocked_url
 import com.gusgol.homing.resources.extraction_error_http
 import com.gusgol.homing.resources.extraction_error_internal
@@ -62,7 +70,9 @@ import com.gusgol.homing.resources.extraction_error_rate_limited
 import com.gusgol.homing.resources.extraction_error_robots
 import com.gusgol.homing.resources.extraction_error_timeout
 import com.gusgol.homing.resources.extraction_error_too_large
+import com.gusgol.homing.resources.extraction_error_unavailable
 import com.gusgol.homing.resources.extraction_error_unreachable
+import com.gusgol.homing.resources.extraction_error_unreadable_image
 import com.gusgol.homing.resources.extraction_error_unsupported
 import com.gusgol.homing.resources.review_body
 import com.gusgol.homing.resources.review_error_title
@@ -95,6 +105,8 @@ import com.gusgol.homing.resources.review_section_details
 import com.gusgol.homing.resources.review_section_location
 import com.gusgol.homing.resources.review_section_price
 import com.gusgol.homing.resources.review_source
+import com.gusgol.homing.resources.review_source_image
+import com.gusgol.homing.resources.review_source_image_failed
 import com.gusgol.homing.resources.review_status_done_body
 import com.gusgol.homing.resources.review_status_done_title
 import com.gusgol.homing.resources.review_status_failed_title
@@ -114,6 +126,7 @@ import com.gusgol.homing.ui.components.MessageContent
 import com.gusgol.homing.ui.components.PrimaryActionButton
 import com.gusgol.homing.ui.components.text
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
 
 private val ContentMaxWidth = 560.dp
@@ -231,7 +244,8 @@ private fun ReviewForm(
             retrying = state.retrying,
             onRetry = viewModel::retryExtraction,
         )
-        SourceCard(listing)
+        val sourceImage by viewModel.sourceImage.collectAsStateWithLifecycle()
+        SourceCard(listing, sourceImage, onRetryImage = viewModel::loadSourceImage)
         MessageBanner(message = state.error.text(), isError = true)
         field(ReviewField.Title, Res.string.review_field_title, HomingIcons.Title)
 
@@ -374,7 +388,15 @@ private fun <T> ChoiceRow(
 }
 
 @Composable
-private fun SourceCard(listing: Listing) {
+private fun SourceCard(
+    listing: Listing,
+    image: SourceImage,
+    onRetryImage: () -> Unit,
+) {
+    if (listing.source.type == SourceType.Image) {
+        SourceImageCard(image, onRetryImage)
+        return
+    }
     val url = listing.source.url ?: return
     Column(verticalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterXs)) {
         Text(
@@ -389,6 +411,63 @@ private fun SourceCard(listing: Listing) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 3,
         )
+    }
+}
+
+@Composable
+private fun SourceImageCard(
+    image: SourceImage,
+    onRetry: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterXs)) {
+        Text(
+            text = stringResource(Res.string.review_source_image),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 120.dp, max = 420.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (image) {
+                SourceImage.None, SourceImage.Loading -> {
+                    CircularProgressIndicator(modifier = Modifier.padding(HomingTheme.spacing.gutterLg))
+                }
+
+                is SourceImage.Loaded -> {
+                    val bitmap = remember(image) { runCatching { image.bytes.decodeToImageBitmap() }.getOrNull() }
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = stringResource(Res.string.review_source_image),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        Text(stringResource(Res.string.review_source_image_failed))
+                    }
+                }
+
+                SourceImage.Failed -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(HomingTheme.spacing.gutterMd),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.review_source_image_failed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = onRetry) { Text(stringResource(Res.string.common_retry)) }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -477,5 +556,7 @@ internal fun ExtractionError.stringRes(): StringResource =
         ExtractionError.Unreachable -> Res.string.extraction_error_unreachable
         ExtractionError.RateLimited -> Res.string.extraction_error_rate_limited
         ExtractionError.NothingFound -> Res.string.extraction_error_nothing_found
+        ExtractionError.UnreadableImage -> Res.string.extraction_error_unreadable_image
+        ExtractionError.Unavailable -> Res.string.extraction_error_unavailable
         ExtractionError.Internal -> Res.string.extraction_error_internal
     }

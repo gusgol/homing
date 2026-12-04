@@ -49,6 +49,29 @@ class FakeListingRepository : ListingRepository {
         return Outcome.Success(id)
     }
 
+    val images = mutableMapOf<String, ByteArray>()
+
+    /** When set, uploads fail with this error (e.g. offline) and nothing is saved. */
+    var uploadError: DataError? = null
+
+    override suspend fun captureImage(
+        searchId: String,
+        user: AuthUser,
+        image: CapturedImage,
+    ): Outcome<String> {
+        uploadError?.let { return Outcome.Failure(it) }
+        writeError?.let { return Outcome.Failure(it) }
+        val id = "l${nextId++}"
+        val path = "searches/$searchId/listings/$id/source/original.jpg"
+        images[path] = image.bytes
+        val base = listing(id, searchId, capturedBy = user.uid)
+        seed(base.copy(source = base.source.copy(type = SourceType.Image, url = null, host = null, imagePath = path)))
+        return Outcome.Success(id)
+    }
+
+    override suspend fun sourceImage(listing: Listing): Outcome<ByteArray> =
+        images[listing.source.imagePath]?.let { Outcome.Success(it) } ?: Outcome.Failure(DataError.NotFound)
+
     override suspend fun saveFacts(
         searchId: String,
         listingId: String,
@@ -90,7 +113,14 @@ fun listing(
 ) = Listing(
     id = id,
     searchId = searchId,
-    source = ListingSource(SourceType.Url, url, url.substringAfter("://").substringBefore('/'), capturedBy, null),
+    source =
+        ListingSource(
+            type = SourceType.Url,
+            url = url,
+            host = url.substringAfter("://").substringBefore('/'),
+            capturedBy = capturedBy,
+            capturedAt = null,
+        ),
     extraction = extraction,
     facts = facts,
     provenance = provenance,

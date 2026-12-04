@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.gusgol.homing.core.domain.DataError
 import com.gusgol.homing.core.domain.FieldError
 import com.gusgol.homing.core.domain.auth.alice
+import com.gusgol.homing.core.domain.listing.CapturedImage
 import com.gusgol.homing.core.domain.listing.Extraction
 import com.gusgol.homing.core.domain.listing.ExtractionStatus
 import com.gusgol.homing.core.domain.listing.FactField
@@ -11,11 +12,14 @@ import com.gusgol.homing.core.domain.listing.FakeListingRepository
 import com.gusgol.homing.core.domain.listing.ListingFacts
 import com.gusgol.homing.core.domain.listing.ListingType
 import com.gusgol.homing.core.domain.listing.Money
+import com.gusgol.homing.core.domain.listing.SourceType
 import com.gusgol.homing.core.domain.listing.listing
 import com.gusgol.homing.core.domain.search.FakeSearchRepository
 import com.gusgol.homing.core.domain.search.search
+import com.gusgol.homing.platform.PickedImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
@@ -27,6 +31,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -220,5 +226,128 @@ class ListingsViewModelsTest {
             assertEquals(1, listings.retries)
             val listing = (vm.listing.value as com.gusgol.homing.ui.LoadState.Ready).value!!
             assertEquals(2, listing.extraction.attempt)
+        }
+
+    private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3)
+
+    private fun imageCapture(
+        presetSearchId: String? = "s1",
+        sharedImage: ByteArray? = null,
+        prepare: suspend (ByteArray) -> ByteArray? = { jpeg },
+    ) = CaptureViewModel(alice, presetSearchId, null, searches, listings, sharedImage, prepare)
+
+    @Test
+    fun aPickedImageIsPreparedAndSavedAsAnImageListing() =
+        runTest(dispatcher) {
+            val vm = imageCapture()
+            vm.onImagePicked(PickedImage.Bytes(byteArrayOf(1, 2, 3)))
+            advanceUntilIdle()
+            assertTrue(vm.state.value.image != null)
+
+            vm.submit()
+            advanceUntilIdle()
+            val saved = assertNotNull(vm.state.value.saved)
+            val stored = listings.listing("s1", saved.listingId).first()!!
+            assertEquals(SourceType.Image, stored.source.type)
+            assertTrue(listings.images.getValue(stored.source.imagePath!!).contentEquals(jpeg))
+            assertTrue(listings.captured.isEmpty(), "the link field is ignored when an image is chosen")
+        }
+
+    @Test
+    fun aSharedImageArrivesPreparedAndAsksForTheSearch() =
+        runTest(dispatcher) {
+            searches.seed(search("s1", "alice"), search("s2", "alice"))
+            val vm = imageCapture(presetSearchId = null, sharedImage = byteArrayOf(9))
+            vm.searches.launchIn(backgroundScope)
+            advanceUntilIdle()
+            assertTrue(vm.state.value.image != null)
+            vm.submit()
+            assertEquals(FieldError.Required, vm.state.value.searchError)
+            vm.select("s1")
+            vm.submit()
+            advanceUntilIdle()
+            assertEquals(
+                "s1",
+                vm.state.value.saved
+                    ?.searchId,
+            )
+        }
+
+    @Test
+    fun unreadableAndOversizedImagesAreExplainedAndNotKept() =
+        runTest(dispatcher) {
+            val unreadable = imageCapture(prepare = { null })
+            unreadable.onImagePicked(PickedImage.Bytes(byteArrayOf(1)))
+            advanceUntilIdle()
+            assertEquals(ImageProblem.Unreadable, unreadable.state.value.imageProblem)
+            assertNull(unreadable.state.value.image)
+
+            val huge = imageCapture(prepare = { jpeg + ByteArray(CapturedImage.MAX_BYTES) })
+            huge.onImagePicked(PickedImage.Bytes(byteArrayOf(1)))
+            advanceUntilIdle()
+            assertEquals(ImageProblem.TooLarge, huge.state.value.imageProblem)
+
+            val failed = imageCapture()
+            failed.onImagePicked(PickedImage.Failed)
+            assertEquals(ImageProblem.Unreadable, failed.state.value.imageProblem)
+            failed.onImagePicked(PickedImage.Cancelled)
+            assertEquals(ImageProblem.Unreadable, failed.state.value.imageProblem, "cancelling changes nothing")
+        }
+
+    @Test
+    fun anUploadErrorKeepsTheImageForAnotherTry() =
+        runTest(dispatcher) {
+            listings.uploadError = DataError.Offline
+            val vm = imageCapture()
+            vm.onImagePicked(PickedImage.Bytes(byteArrayOf(1)))
+            advanceUntilIdle()
+            vm.submit()
+            advanceUntilIdle()
+            assertEquals(DataError.Offline, vm.state.value.error)
+            assertTrue(vm.state.value.image != null)
+            assertNull(vm.state.value.saved)
+
+            listings.uploadError = null
+            vm.submit()
+            advanceUntilIdle()
+            assertTrue(vm.state.value.saved != null)
+        }
+
+    @Test
+    fun removingTheImageGoesBackToTheLink() =
+        runTest(dispatcher) {
+            val vm = imageCapture()
+            vm.onImagePicked(PickedImage.Bytes(byteArrayOf(1)))
+            advanceUntilIdle()
+            vm.removeImage()
+            vm.link.setTextAndPlaceCursorAtEnd("https://example.test/a")
+            vm.submit()
+            advanceUntilIdle()
+            assertEquals(1, listings.captured.size)
+        }
+
+    @Test
+    fun reviewLoadsTheOriginalImageOfImageListings() =
+        runTest(dispatcher) {
+            val capture = imageCapture()
+            capture.onImagePicked(PickedImage.Bytes(byteArrayOf(1)))
+            advanceUntilIdle()
+            capture.submit()
+            advanceUntilIdle()
+            val id =
+                capture.state.value.saved!!
+                    .listingId
+
+            val vm = ListingReviewViewModel("s1", id, listings)
+            vm.listing.launchIn(backgroundScope)
+            advanceUntilIdle()
+            val loaded = assertIs<SourceImage.Loaded>(vm.sourceImage.value)
+            assertTrue(loaded.bytes.contentEquals(jpeg))
+
+            listings.seed(listing("url"))
+            val urlReview = ListingReviewViewModel("s1", "url", listings)
+            urlReview.listing.launchIn(backgroundScope)
+            advanceUntilIdle()
+            assertEquals(SourceImage.None, urlReview.sourceImage.value)
         }
 }

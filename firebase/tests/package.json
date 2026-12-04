@@ -4,8 +4,8 @@
   "type": "module",
   "description": "Security Rules tests. Run: npm ci && npm run test:emulator (starts the Firestore emulator).",
   "scripts": {
-    "test": "node --test",
-    "test:emulator": "firebase emulators:exec --config ../../firebase.json --only firestore --project demo-homing \"npm test\""
+    "test": "node --test --test-concurrency=1",
+    "test:emulator": "firebase emulators:exec --config ../../firebase.json --only firestore,storage --project demo-homing \"npm test\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",

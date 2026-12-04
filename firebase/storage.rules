@@ -1,8 +1,27 @@
 rules_version = '2';
 
-// Baseline: deny everything until a feature issue needs Storage access.
+// Source images of listings (issue #7, ADR 0006). Everything else stays denied.
 service firebase.storage {
   match /b/{bucket}/o {
+    function isSearchMember(searchId) {
+      return request.auth != null
+        && request.auth.uid in
+          firestore.get(/databases/(default)/documents/searches/$(searchId)).data.memberIds;
+    }
+
+    // The original screenshot or photo of a listing, uploaded by a member before the listing document
+    // is created. JPEG only (the apps re-encode), at most 5 MB (CapturedImage.MAX_BYTES), never
+    // overwritten. Deletion happens on the backend (listing/Search deletion, orphan clean-up).
+    match /searches/{searchId}/listings/{listingId}/source/original.jpg {
+      allow read: if isSearchMember(searchId);
+      allow create: if isSearchMember(searchId)
+        && resource == null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow update, delete: if false;
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

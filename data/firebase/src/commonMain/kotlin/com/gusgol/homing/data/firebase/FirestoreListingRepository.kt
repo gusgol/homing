@@ -4,6 +4,7 @@ import com.gusgol.homing.core.domain.DataError
 import com.gusgol.homing.core.domain.DataException
 import com.gusgol.homing.core.domain.Outcome
 import com.gusgol.homing.core.domain.auth.AuthUser
+import com.gusgol.homing.core.domain.listing.CapturedImage
 import com.gusgol.homing.core.domain.listing.CapturedUrl
 import com.gusgol.homing.core.domain.listing.Extraction
 import com.gusgol.homing.core.domain.listing.ExtractionError
@@ -25,16 +26,24 @@ import dev.gitlive.firebase.firestore.DocumentSnapshot
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.ServerTimestampBehavior
 import dev.gitlive.firebase.firestore.Timestamp
+import dev.gitlive.firebase.storage.FirebaseStorage
+import dev.gitlive.firebase.storage.storageMetadata
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
+import kotlin.time.Duration.Companion.seconds
 
 /** `searches/{searchId}/listings/{listingId}`. Shape and rules: ADR 0005 and firebase/firestore.rules. */
-fun firestoreListingRepository(): ListingRepository = FirestoreListingRepository { FirebaseBackend.firestore }
+fun firestoreListingRepository(): ListingRepository =
+    FirestoreListingRepository({ FirebaseBackend.firestore }, { FirebaseBackend.storage })
 
 internal class FirestoreListingRepository(
     private val firestoreProvider: () -> FirebaseFirestore,
+    private val storageProvider: () -> FirebaseStorage,
 ) : ListingRepository {
     private fun collection(searchId: String) =
         firestoreProvider().collection("searches").document(searchId).collection(LISTINGS)
@@ -78,6 +87,57 @@ internal class FirestoreListingRepository(
         // Optimistic: the capture is in the local cache at once and syncs when online.
         return firestoreWrite({ collection(searchId).document(id).set(NewListing.serializer(), capture) }) { id }
     }
+
+    /**
+     * Uploads first (Storage Rules check membership), then creates the listing that points at the image,
+     * so a listing never references a missing image. An upload whose listing write then fails leaves an
+     * orphan file, cleaned up by the backend's retention job (ADR 0006).
+     */
+    override suspend fun captureImage(
+        searchId: String,
+        user: AuthUser,
+        image: CapturedImage,
+    ): Outcome<String> {
+        val id = newDocumentId()
+        val path = imagePath(searchId, id)
+        val uploaded =
+            storageCall(UPLOAD_TIMEOUT) {
+                storageProvider()
+                    .reference(path)
+                    .putData(image.bytes.toStorageData(), storageMetadata { contentType = image.contentType })
+            }
+        if (uploaded is Outcome.Failure) return uploaded
+        val capture =
+            NewImageListing(
+                source = NewImageSource(imagePath = path, capturedBy = user.uid),
+                createdBy = user.uid,
+            )
+        return firestoreWrite(
+            { collection(searchId).document(id).set(NewImageListing.serializer(), capture) },
+            requireAck = true,
+        ) { id }
+    }
+
+    override suspend fun sourceImage(listing: Listing): Outcome<ByteArray> {
+        val path = listing.source.imagePath ?: return Outcome.Failure(DataError.NotFound)
+        return storageCall(DOWNLOAD_TIMEOUT) {
+            storageProvider().reference(path).getData(CapturedImage.MAX_BYTES.toLong()).toByteArray()
+        }
+    }
+
+    private suspend fun <T> storageCall(
+        timeout: kotlin.time.Duration,
+        block: suspend () -> T,
+    ): Outcome<T> =
+        try {
+            Outcome.Success(withTimeout(timeout) { block() })
+        } catch (e: TimeoutCancellationException) {
+            Outcome.Failure(DataError.Offline)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Outcome.Failure(e.toStorageDataError())
+        }
 
     override suspend fun saveFacts(
         searchId: String,
@@ -140,6 +200,7 @@ internal class FirestoreListingRepository(
         val type: String = TYPE_URL,
         val url: String? = null,
         val host: String? = null,
+        val imagePath: String? = null,
         val capturedBy: String = "",
         val capturedAt: Timestamp? = null,
     )
@@ -172,6 +233,27 @@ internal class FirestoreListingRepository(
         val host: String,
         val capturedBy: String,
         val capturedAt: BaseTimestamp = Timestamp.ServerTimestamp,
+    )
+
+    @Serializable
+    internal data class NewImageSource(
+        val type: String = TYPE_IMAGE,
+        val imagePath: String,
+        val capturedBy: String,
+        val capturedAt: BaseTimestamp = Timestamp.ServerTimestamp,
+    )
+
+    @Serializable
+    internal data class NewImageListing(
+        val source: NewImageSource,
+        val extraction: NewExtraction = NewExtraction(),
+        val facts: Map<String, String> = emptyMap(),
+        val provenance: Map<String, String> = emptyMap(),
+        val edited: List<String> = emptyList(),
+        val reviewed: Boolean = false,
+        val createdBy: String,
+        val createdAt: BaseTimestamp = Timestamp.ServerTimestamp,
+        val updatedAt: BaseTimestamp = Timestamp.ServerTimestamp,
     )
 
     @Serializable
@@ -220,6 +302,16 @@ internal class FirestoreListingRepository(
     internal companion object {
         const val LISTINGS = "listings"
         const val TYPE_URL = "url"
+        const val TYPE_IMAGE = "image"
+        val UPLOAD_TIMEOUT = 60.seconds
+        val DOWNLOAD_TIMEOUT = 30.seconds
+
+        /** Must match firebase/storage.rules and functions/src/image.ts. */
+        fun imagePath(
+            searchId: String,
+            listingId: String,
+        ) = "searches/$searchId/listings/$listingId/source/original.jpg"
+
         const val STATUS_PENDING = "pending"
     }
 }
@@ -241,6 +333,7 @@ internal fun FirestoreListingRepository.ListingFields.toListing(
                 type = if (source.type == "image") SourceType.Image else SourceType.Url,
                 url = source.url,
                 host = source.host,
+                imagePath = source.imagePath,
                 capturedBy = source.capturedBy,
                 capturedAt = source.capturedAt?.toInstant(),
             ),
@@ -355,6 +448,8 @@ internal fun extractionError(code: String): ExtractionError =
         "unreachable" -> ExtractionError.Unreachable
         "rate_limited" -> ExtractionError.RateLimited
         "nothing_found" -> ExtractionError.NothingFound
+        "unreadable_image" -> ExtractionError.UnreadableImage
+        "unavailable" -> ExtractionError.Unavailable
         else -> ExtractionError.Internal
     }
 

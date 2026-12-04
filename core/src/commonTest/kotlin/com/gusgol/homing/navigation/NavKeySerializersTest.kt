@@ -23,6 +23,7 @@ class NavKeySerializersTest {
                 JoinSearchDestination("s1", "0".repeat(64)),
                 OpenInviteDestination,
                 CaptureDestination(),
+                CaptureDestination(sharedImage = true),
                 CaptureDestination("s1", "Olha https://example.test/a"),
                 ListingReviewDestination("s1", "l1"),
             )

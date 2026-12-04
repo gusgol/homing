@@ -12,6 +12,8 @@ export type ExtractionErrorCode =
   | 'unreachable'
   | 'rate_limited'
   | 'nothing_found'
+  | 'unreadable_image'
+  | 'unavailable'
   | 'internal';
 
 export class ExtractionError extends Error {
