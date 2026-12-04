@@ -196,6 +196,8 @@ internal fun HomingTextField(
     /** Off by default: credentials and emails must not be "corrected". */
     autoCorrect: Boolean = false,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
+    /** A quiet line under the field (for example, where its value came from); errors take its place. */
+    hint: String? = null,
 ) {
     val colors =
         OutlinedTextFieldDefaults.colors(
@@ -220,7 +222,20 @@ internal fun HomingTextField(
     val editObserver = remember(onEdited) { InputTransformation { onEdited() } }
     val placeholderText: @Composable () -> Unit = { Text(placeholder) }
     val leading: @Composable () -> Unit = { Icon(leadingIcon, contentDescription = null) }
-    val supporting: (@Composable () -> Unit)? = error?.let { { Text(stringResource(it.stringRes())) } }
+    val supporting: (@Composable () -> Unit)? =
+        when {
+            error != null -> {
+                { Text(stringResource(error.stringRes())) }
+            }
+
+            hint != null -> {
+                { Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+
+            else -> {
+                null
+            }
+        }
 
     Column(verticalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterXs)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

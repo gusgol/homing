@@ -1,0 +1,28 @@
+{
+  "name": "homing-functions",
+  "private": true,
+  "description": "Homing backend: listing extraction (issue #6). Build: npm run build. Test: npm test.",
+  "main": "lib/src/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test 'lib/test/**/*.test.js'",
+    "serve": "npm run build && firebase emulators:start --only functions,firestore,auth"
+  },
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "cheerio": "^1.2.0",
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0",
+    "ipaddr.js": "^2.5.0",
+    "robots-parser": "^3.1.2",
+    "undici": "^8.14.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2"
+  }
+}

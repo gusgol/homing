@@ -84,8 +84,11 @@ In emulator mode, accounts you create exist only in the Auth emulator (see them 
 Emulator-backed end-to-end test (needs a running Android emulator or device): signs up, bootstraps the `users/{uid}` profile twice (idempotent, through the real Security Rules), signs out, and signs back in:
 
 ```bash
-firebase emulators:exec --only auth,firestore "./gradlew :androidApp:connectedDevDebugAndroidTest"
+npm --prefix functions ci && npm --prefix functions run build
+firebase emulators:exec --only auth,firestore,functions "./gradlew :androidApp:connectedDevDebugAndroidTest"
 ```
+
+It also captures a listing URL and checks that the extraction function fails cleanly (the URL is kept) and that facts can be entered by hand.
 
 ## Security Rules tests
 
@@ -94,6 +97,24 @@ Firestore rules (`firebase/firestore.rules`) are tested against the emulator wit
 ```bash
 cd firebase/tests && npm ci && npm run test:emulator
 ```
+
+## Cloud Functions
+
+`functions/` (TypeScript, Node 22) holds the listing extraction trigger ([ADR 0005](docs/adr/0005-listings-and-url-extraction.md)). Unit tests use local HTTP servers and synthetic pages only, with no live network or AI:
+
+```bash
+cd functions && npm ci && npm test
+```
+
+`functions/.env` holds non-secret parameters. AI extraction is off by default (`AI_EXTRACTION=off`); set it to `vertex` to use Gemini on Vertex AI with the function's service identity (no API key). Deploying needs the Blaze plan:
+
+```bash
+firebase deploy --only functions --project gusgol-homing-dev
+```
+
+## Sharing to Homing
+
+Android: the app accepts shared text (`ACTION_SEND`, `text/plain`), so "Share → Homing" works from any browser or messenger. iOS: the `HomingShare` share extension saves the shared link in the App Group `HOMING_APP_GROUP` (`group.com.gusgol.homing.dev` in Debug), and the app opens the capture screen when it becomes active. Running it on a device needs a signing team with that App Group registered; the simulator works without one.
 
 ## Authentication
 

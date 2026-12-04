@@ -74,3 +74,25 @@ jobs:
 
       - name: Firestore rules tests on the emulator (demo project, no credentials)
         run: npm run test:emulator
+
+  functions:
+    name: Cloud Functions tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check, build and unit tests (local servers and synthetic pages only)
+        run: npm test

@@ -62,3 +62,52 @@ Data model and rules: [ADR 0004](adr/0004-invitations-and-membership-changes.md)
 - **Known risk:** accounts aren't email-verified yet, so someone who registers the invitee's address first
   could accept if they also got the link. Follow-up: require verified email once sign-up verifies it.
 - **Custom scheme `homing://`** instead of https App Links / Universal Links, which need a hosted domain.
+
+## 06 — Capture a listing from a URL (#6)
+
+Data model, rules and backend: [ADR 0005](adr/0005-listings-and-url-extraction.md).
+
+- **Save first, extract after:** the listing is saved the moment you tap *Salvar e revisar*, with the
+  original link. Extraction runs on the backend (a Firestore trigger) and fills fields live. Nothing you
+  type is ever overwritten.
+- **Functions not deployed (blocked):** they need the Blaze plan (your billing decision).
+  - Built and tested on the emulators, including the full capture → extraction → failure path.
+  - In dev, captured listings stay in *Lendo o anúncio…*: you fill the facts by hand, and *Tentar novamente*
+    appears after 2 minutes.
+  - To enable: upgrade to Blaze, then `firebase deploy --only functions --project gusgol-homing-dev`.
+- **Deterministic parsing first, AI off by default:**
+  - Parsing goes JSON-LD → meta tags → pt-BR labelled text.
+  - Gemini on Vertex AI is behind `AI_EXTRACTION=vertex` (`functions/.env`). Even then, a value is kept only
+    if its quote is literally on the page.
+  - I left it off so dev never incurs AI cost without you deciding.
+- **No portal-specific parsers** (ZAP, VivaReal, etc.): we have no licensed fixtures and portals change
+  markup often. All tests use synthetic pages.
+- **Polite fetching:**
+  - User agent `HomingBot`.
+  - robots.txt respected: a missing file allows; a 5xx disallows. An unreachable site reports
+    "unreachable", not "robots".
+  - Login walls and 401/403/429 responses fail honestly (no bypass). Screenshot capture (#7) is the fallback.
+- **Limits:**
+  - 3 attempts per listing.
+  - 50 extractions per user per day.
+  - 12 s, 3 MB, and 5 redirects per fetch.
+  - Region `southamerica-east1`, the same as Firestore.
+- **No Stitch screen for capture/review:** designed in the existing style.
+  - The capture screen is a full-screen form like the Search editor.
+  - The review screen is a single scrolling form with sections (Valores, Características, Localização), a
+    status card, and the source link in mono.
+- **Listing type and IPTU period** are chips (Venda/Aluguel, Mensal/Anual), never guessed by the client.
+- **Share sheet:** Android receives shared text directly.
+  - The iOS share extension (`HomingShare`) hands the link to the app through an App Group. On a real
+    device this needs your Apple team and the group `group.com.gusgol.homing.dev` (Debug) /
+    `group.com.gusgol.homing` (Release).
+  - On the simulator the extension builds and embeds, but I didn't drive Safari's share sheet.
+- **From the share sheet with several Searches,** you pick the Search. With only one, it's chosen
+  automatically.
+- **Search workspace list:** a simple list of listing cards (title, price, metrics, source host, status).
+  It's a precursor of the full list in #9 and has no photos yet.
+- **Delete listing:** not in this slice (rules deny it); it arrives with #8/#13.
+- **Geocoding:** not done here. Coordinates come only from the page's structured data. Addresses are
+  geocoded in #10.
+- **`functions/.env` is committed:** it holds only non-secret parameters, so deploys and emulators don't
+  prompt. Secrets never go there.

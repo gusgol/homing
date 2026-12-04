@@ -7,6 +7,11 @@ import com.gusgol.homing.core.domain.auth.AuthResult
 import com.gusgol.homing.core.domain.auth.ProfileBootstrapResult
 import com.gusgol.homing.core.domain.auth.SessionValidity
 import com.gusgol.homing.core.domain.backend.BackendHealth
+import com.gusgol.homing.core.domain.listing.CapturedUrl
+import com.gusgol.homing.core.domain.listing.ExtractionError
+import com.gusgol.homing.core.domain.listing.ExtractionStatus
+import com.gusgol.homing.core.domain.listing.FactField
+import com.gusgol.homing.core.domain.listing.Money
 import com.gusgol.homing.core.domain.search.InviteLink
 import com.gusgol.homing.core.domain.search.InviteToken
 import com.gusgol.homing.core.domain.search.MemberRole
@@ -14,6 +19,7 @@ import com.gusgol.homing.core.domain.search.SearchDraft
 import com.gusgol.homing.data.firebase.FirebaseBackend
 import com.gusgol.homing.data.firebase.firebaseAuthRepository
 import com.gusgol.homing.data.firebase.firebaseBackendHealthCheck
+import com.gusgol.homing.data.firebase.firestoreListingRepository
 import com.gusgol.homing.data.firebase.firestoreMembershipRepository
 import com.gusgol.homing.data.firebase.firestoreSearchRepository
 import com.gusgol.homing.data.firebase.firestoreUserProfileRepository
@@ -21,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,7 +40,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * End-to-end against the Firebase Emulator Suite on the host (Auth, Firestore, and the real Security Rules).
- * Run with: firebase emulators:exec --only auth,firestore "./gradlew :androidApp:connectedDevDebugAndroidTest"
+ * Run with: firebase emulators:exec --only auth,firestore,functions "./gradlew :androidApp:connectedDevDebugAndroidTest"
+ * (build the functions first: npm --prefix functions run build).
  */
 @RunWith(AndroidJUnit4::class)
 class FirebaseEmulatorSmokeTest {
@@ -41,6 +49,7 @@ class FirebaseEmulatorSmokeTest {
     private val profiles by lazy { firestoreUserProfileRepository() }
     private val searches by lazy { firestoreSearchRepository() }
     private val memberships by lazy { firestoreMembershipRepository() }
+    private val listings by lazy { firestoreListingRepository() }
 
     @Before
     fun useEmulators() {
@@ -156,6 +165,45 @@ class FirebaseEmulatorSmokeTest {
         assertIs<AuthResult.Success>(auth.signIn(carolEmail, password))
         assertNull(searches.search(id).first())
         assertEquals(emptyList(), searches.searchesFor(carol.uid).first())
+        auth.signOut()
+    }
+
+    @Test
+    fun aCapturedUrlIsKeptWhenExtractionFailsAndCanBeCorrected() =
+        runTest(timeout = 120.seconds) { withContext(Dispatchers.Default) { listingScenario() } }
+
+    private suspend fun listingScenario() {
+        auth.signOut()
+        val password = "password-123"
+        val suffix = Random.nextInt(0, Int.MAX_VALUE)
+        val ana = assertIs<AuthResult.Success>(auth.signUp("Ana", "ana-l-$suffix@example.test", password)).user
+        val searchId = assertIs<Outcome.Success<String>>(searches.create(ana, SearchDraft("Listings", null))).value
+
+        // .invalid never resolves (RFC 6761): the backend trigger must fail cleanly, keeping the source.
+        val url = assertIs<CapturedUrl.Result.Valid>(CapturedUrl.parse("https://listing.invalid/apto/1")).url
+        val id = assertIs<Outcome.Success<String>>(listings.captureUrl(searchId, ana, url)).value
+        val failed =
+            withTimeout(60.seconds) {
+                listings.listing(searchId, id).first { it?.extraction?.status == ExtractionStatus.Failed }
+            }
+        assertNotNull(failed)
+        assertEquals(ExtractionError.Unreachable, failed.extraction.error)
+        assertEquals("https://listing.invalid/apto/1", failed.source.url)
+        assertEquals(listOf(id), listings.listings(searchId).first().map { it.id })
+
+        // Manual entry is never blocked by a failed extraction.
+        val facts = failed.facts.copy(title = "Apartamento 2 dormitórios", price = Money(85_000_000), bedrooms = 2)
+        val edited = setOf(FactField.Title, FactField.Price, FactField.Bedrooms)
+        assertEquals(Outcome.Success(Unit), listings.saveFacts(searchId, id, facts, edited))
+        val saved = assertNotNull(listings.listing(searchId, id).first { it?.reviewed == true })
+        assertEquals(Money(85_000_000), saved.facts.price)
+        assertEquals(edited, saved.edited)
+
+        // A non-member neither reads nor captures into the Search.
+        auth.signOut()
+        val bruno = assertIs<AuthResult.Success>(auth.signUp("Bruno", "bruno-l-$suffix@example.test", password)).user
+        assertNull(listings.listing(searchId, id).first())
+        assertIs<Outcome.Failure>(listings.captureUrl(searchId, bruno, url))
         auth.signOut()
     }
 }

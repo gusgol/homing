@@ -19,6 +19,8 @@ GoogleService-Info.plist
 .env
 .env.*
 !.env.example
+# Non-secret function parameters (no credentials), needed so deploys and emulators do not prompt.
+!functions/.env
 
 # Xcode
 xcuserdata/

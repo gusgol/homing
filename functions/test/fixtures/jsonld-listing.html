@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Apartamento à venda com 3 dormitórios no Bairro Exemplo | Portal Fictício</title>
+  <meta property="og:title" content="Apartamento à venda, 3 dormitórios, 98 m²">
+  <meta property="og:image" content="https://img.portal.example/fotos/1.jpg">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "BreadcrumbList", "name": "ignored" },
+      {
+        "@type": ["Product", "Apartment"],
+        "name": "Apartamento 3 dormitórios com sacada",
+        "description": "Apartamento ensolarado, sacada com churrasqueira.",
+        "image": ["/fotos/1.jpg", {"@type": "ImageObject", "url": "https://img.portal.example/fotos/2.jpg"}],
+        "numberOfRooms": 3,
+        "numberOfBathroomsTotal": "2",
+        "floorSize": {"@type": "QuantitativeValue", "value": "98.5", "unitCode": "MTK"},
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Rua Fictícia, 123",
+          "addressLocality": "Porto Alegre",
+          "addressRegion": "RS"
+        },
+        "geo": {"@type": "GeoCoordinates", "latitude": -30.0277, "longitude": -51.2287},
+        "offers": {"@type": "Offer", "price": "1250000.00", "priceCurrency": "BRL", "businessFunction": "http://purl.org/goodrelations/v1#Sell"}
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <h1>Apartamento 3 dormitórios com sacada</h1>
+  <p>Condomínio R$ 850 · IPTU R$ 3.200/ano</p>
+  <p>2 vagas de garagem, 1 suíte.</p>
+</body>
+</html>

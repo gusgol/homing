@@ -9,6 +9,8 @@ import com.gusgol.homing.core.domain.DataException
 import com.gusgol.homing.core.domain.FieldError
 import com.gusgol.homing.core.domain.Outcome
 import com.gusgol.homing.core.domain.auth.AuthUser
+import com.gusgol.homing.core.domain.listing.Listing
+import com.gusgol.homing.core.domain.listing.ListingRepository
 import com.gusgol.homing.core.domain.search.Search
 import com.gusgol.homing.core.domain.search.SearchRepository
 import com.gusgol.homing.core.domain.search.SearchValidation
@@ -43,9 +45,13 @@ class SearchesViewModel(
 class SearchWorkspaceViewModel(
     searchId: String,
     repository: SearchRepository,
+    listingRepository: ListingRepository,
 ) : ViewModel() {
     private val retries = MutableStateFlow(0)
     val state: StateFlow<LoadState<Search?>> = retryableState(retries) { repository.search(searchId) }
+
+    /** The Search's listings, newest first (the full list and map views arrive with #9 and #10). */
+    val listings: StateFlow<LoadState<List<Listing>>> = retryableState(retries) { listingRepository.listings(searchId) }
 
     fun retry() = retries.update { it + 1 }
 }

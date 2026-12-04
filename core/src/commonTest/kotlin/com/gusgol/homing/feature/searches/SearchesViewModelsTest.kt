@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.gusgol.homing.core.domain.DataError
 import com.gusgol.homing.core.domain.FieldError
 import com.gusgol.homing.core.domain.auth.alice
+import com.gusgol.homing.core.domain.listing.FakeListingRepository
 import com.gusgol.homing.core.domain.search.FakeSearchRepository
 import com.gusgol.homing.core.domain.search.search
 import com.gusgol.homing.ui.LoadState
@@ -135,7 +136,7 @@ class SearchesViewModelsTest {
     @Test
     fun workspaceReportsAMissingSearchAsNull() =
         runTest(dispatcher) {
-            val vm = SearchWorkspaceViewModel("gone", repository)
+            val vm = SearchWorkspaceViewModel("gone", repository, FakeListingRepository())
             observe(vm.state)
             advanceUntilIdle()
             assertEquals(LoadState.Ready(null), vm.state.value)

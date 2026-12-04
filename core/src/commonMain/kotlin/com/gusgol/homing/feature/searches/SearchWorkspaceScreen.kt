@@ -1,11 +1,18 @@
 package com.gusgol.homing.feature.searches
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,14 +29,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
+import com.gusgol.homing.core.designsystem.theme.HomingTheme
+import com.gusgol.homing.core.domain.listing.Listing
 import com.gusgol.homing.core.domain.search.Search
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.common_back
 import com.gusgol.homing.resources.participants_count
+import com.gusgol.homing.resources.search_add_listing
 import com.gusgol.homing.resources.search_edit
 import com.gusgol.homing.resources.search_empty_body
 import com.gusgol.homing.resources.search_empty_title
 import com.gusgol.homing.resources.search_error_title
+import com.gusgol.homing.resources.search_listings_error
 import com.gusgol.homing.resources.search_members
 import com.gusgol.homing.resources.search_missing_body
 import com.gusgol.homing.resources.search_missing_title
@@ -41,21 +52,27 @@ import com.gusgol.homing.ui.components.MessageContent
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** A Search workspace (D1 header). Listings, list/map, and filters arrive with issues #6–#12. */
+/** A Search workspace (D1 header) with its listings. List/map views and filters arrive with #9–#12. */
 @Composable
 fun SearchWorkspaceScreen(
     viewModel: SearchWorkspaceViewModel,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onMembers: () -> Unit,
+    onAddListing: () -> Unit,
+    onOpenListing: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val listings by viewModel.listings.collectAsStateWithLifecycle()
     SearchWorkspaceContent(
         state = state,
+        listings = listings,
         onBack = onBack,
         onEdit = onEdit,
         onMembers = onMembers,
+        onAddListing = onAddListing,
+        onOpenListing = onOpenListing,
         onRetry = viewModel::retry,
         modifier = modifier,
     )
@@ -65,9 +82,12 @@ fun SearchWorkspaceScreen(
 @Composable
 internal fun SearchWorkspaceContent(
     state: LoadState<Search?>,
+    listings: LoadState<List<Listing>>,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onMembers: () -> Unit,
+    onAddListing: () -> Unit,
+    onOpenListing: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -75,6 +95,17 @@ internal fun SearchWorkspaceContent(
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface,
+        floatingActionButton = {
+            if (search != null) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddListing,
+                    icon = { Icon(HomingIcons.Add, contentDescription = null) },
+                    text = { Text(stringResource(Res.string.search_add_listing)) },
+                    shape = CircleShape,
+                )
+            }
+        },
+        floatingActionButtonPosition = FabPosition.Center,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -134,12 +165,7 @@ internal fun SearchWorkspaceContent(
                         modifier = content,
                     )
                 } else {
-                    MessageContent(
-                        title = stringResource(Res.string.search_empty_title),
-                        body = stringResource(Res.string.search_empty_body),
-                        icon = HomingIcons.Home,
-                        modifier = content,
-                    )
+                    ListingsContent(listings, onOpenListing, onRetry, content)
                 }
             }
         }
@@ -172,5 +198,52 @@ private fun SearchMenu(
                 onMembers()
             },
         )
+    }
+}
+
+@Composable
+private fun ListingsContent(
+    listings: LoadState<List<Listing>>,
+    onOpenListing: (String) -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+) {
+    when (listings) {
+        LoadState.Loading -> {
+            LoadingContent(modifier)
+        }
+
+        is LoadState.Failed -> {
+            ErrorContent(stringResource(Res.string.search_listings_error), listings.error, onRetry, modifier)
+        }
+
+        is LoadState.Ready -> {
+            if (listings.value.isEmpty()) {
+                MessageContent(
+                    title = stringResource(Res.string.search_empty_title),
+                    body = stringResource(Res.string.search_empty_body),
+                    icon = HomingIcons.Home,
+                    modifier = modifier,
+                )
+            } else {
+                val spacing = HomingTheme.spacing
+                LazyColumn(
+                    modifier = modifier,
+                    contentPadding =
+                        PaddingValues(
+                            start = spacing.pageMargin,
+                            end = spacing.pageMargin,
+                            top = spacing.gutterSm,
+                            // Room for the floating button.
+                            bottom = spacing.section * 2,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(spacing.cardGap),
+                ) {
+                    items(listings.value, key = { it.id }) { listing ->
+                        ListingCard(listing, onClick = { onOpenListing(listing.id) })
+                    }
+                }
+            }
+        }
     }
 }

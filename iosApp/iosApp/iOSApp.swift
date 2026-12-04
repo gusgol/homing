@@ -4,6 +4,8 @@ import SwiftUI
 
 @main
 struct iOSApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
     init() {
         // Reads the GoogleService-Info.plist copied in for this build's environment (HOMING_FIREBASE_ENV).
         FirebaseApp.configure()
@@ -18,5 +20,25 @@ struct iOSApp: App {
                 // Invite links (homing://invite?...); the shared code ignores anything else.
                 .onOpenURL { url in _ = AppBackendKt.openUrl(url: url.absoluteString) }
         }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // A link saved by the share extension (HomingShare) opens the capture screen.
+            if phase == .active, let text = PendingShareInbox.take() {
+                _ = AppBackendKt.shareText(text: text)
+            }
+        }
+    }
+}
+
+/// Reads what the share extension saved in the app group (HomingShare/PendingShare.swift writes it).
+enum PendingShareInbox {
+    private static let key = "pendingShareText"
+
+    static func take() -> String? {
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "HomingAppGroup") as? String, !group.isEmpty,
+              let defaults = UserDefaults(suiteName: group),
+              let text = defaults.string(forKey: key)
+        else { return nil }
+        defaults.removeObject(forKey: key)
+        return text
     }
 }

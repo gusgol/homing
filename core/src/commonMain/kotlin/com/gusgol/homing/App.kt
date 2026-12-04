@@ -11,11 +11,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.core.domain.auth.SessionState
+import com.gusgol.homing.core.domain.listing.ListingRepository
 import com.gusgol.homing.core.domain.search.MembershipRepository
 import com.gusgol.homing.core.domain.search.SearchRepository
 import com.gusgol.homing.feature.auth.ProfileSetupFailedScreen
 import com.gusgol.homing.feature.auth.SessionLoadingScreen
 import com.gusgol.homing.navigation.PendingInvites
+import com.gusgol.homing.navigation.PendingShares
 import com.gusgol.homing.navigation.SignedInNavHost
 import com.gusgol.homing.navigation.SignedOutNavHost
 import kotlinx.coroutines.launch
@@ -26,7 +28,9 @@ class AppDependencies(
     val searches: SearchRepository,
     val memberships: MembershipRepository,
     /** Invite links handed over by the platform (deep links). */
+    val listings: ListingRepository,
     val pendingInvites: PendingInvites = PendingInvites(),
+    val pendingShares: PendingShares = PendingShares(),
 )
 
 /**
@@ -60,7 +64,9 @@ fun App(dependencies: AppDependencies) {
                         user = current.user,
                         searches = dependencies.searches,
                         memberships = dependencies.memberships,
+                        listings = dependencies.listings,
                         pendingInvites = dependencies.pendingInvites,
+                        pendingShares = dependencies.pendingShares,
                         onSignOut = signOut,
                     )
                 }

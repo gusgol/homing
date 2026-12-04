@@ -1,0 +1,108 @@
+import { initializeApp } from 'firebase-admin/app';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { defineString } from 'firebase-functions/params';
+import { logger } from 'firebase-functions';
+import { extractListing } from './extract.js';
+import { canClaim, outcomeUpdate, quotaDecision, shouldExtract, type StoredListing } from './listing-store.js';
+import { assertRobotsAllow } from './robots.js';
+import { type FetchPolicy, safeFetch } from './safe-fetch.js';
+import { isPublicAddress, parsePublicUrl } from './url-safety.js';
+import { vertexModel } from './vertex.js';
+
+initializeApp();
+
+/** "vertex" turns on Gemini extraction; anything else keeps extraction deterministic only. */
+const aiExtraction = defineString('AI_EXTRACTION', { default: 'off' });
+const aiModel = defineString('AI_MODEL', { default: 'gemini-2.5-flash' });
+const aiLocation = defineString('AI_LOCATION', { default: 'us-central1' });
+
+const AGENT_TOKEN = 'HomingBot';
+const POLICY: FetchPolicy = {
+  isAllowedAddress: isPublicAddress,
+  maxBytes: 3 * 1024 * 1024,
+  timeoutMs: 12_000,
+  maxRedirects: 5,
+  userAgent: `Mozilla/5.0 (compatible; ${AGENT_TOKEN}/0.1)`,
+  accept: ['text/html', 'application/xhtml+xml'],
+};
+
+/**
+ * Extracts facts for a listing whenever a capture (or a retry) leaves its extraction pending. Each
+ * attempt is claimed in a transaction, so duplicate trigger deliveries never run it twice.
+ */
+export const extractListingFacts = onDocumentWritten(
+  {
+    document: 'searches/{searchId}/listings/{listingId}',
+    region: 'southamerica-east1',
+    timeoutSeconds: 90,
+    memory: '512MiB',
+    maxInstances: 10,
+    retry: false,
+  },
+  async (event) => {
+    const before = event.data?.before?.data() as StoredListing | undefined;
+    const after = event.data?.after?.data() as StoredListing | undefined;
+    if (!shouldExtract(before, after) || !event.data?.after) return;
+    const ref = event.data.after.ref;
+    const attempt = after!.extraction!.attempt!;
+    const db = getFirestore();
+    const ids = { searchId: event.params.searchId, listingId: event.params.listingId, attempt };
+
+    const claim = await db.runTransaction(async (tx) => {
+      const current = (await tx.get(ref)).data() as StoredListing | undefined;
+      if (!canClaim(current, attempt)) return 'skip' as const;
+      const uid = current?.source?.capturedBy ?? 'unknown';
+      const quotaRef = db.collection('extractionQuotas').doc(uid);
+      const quota = quotaDecision((await tx.get(quotaRef)).data(), new Date().toISOString().slice(0, 10));
+      tx.set(quotaRef, quota.next);
+      tx.update(ref, {
+        'extraction.status': quota.allowed ? 'processing' : 'failed',
+        'extraction.error': quota.allowed ? null : 'rate_limited',
+        'extraction.updatedAt': FieldValue.serverTimestamp(),
+      });
+      return quota.allowed ? ('run' as const) : ('limited' as const);
+    });
+    if (claim !== 'run') {
+      logger.info('Extraction not run', { ...ids, reason: claim });
+      return;
+    }
+
+    const url = after!.source?.url ?? '';
+    const ai =
+      aiExtraction.value() === 'vertex'
+        ? vertexModel({ project: process.env.GCLOUD_PROJECT ?? '', location: aiLocation.value(), model: aiModel.value() })
+        : undefined;
+    const outcome = await extractListing(url, {
+      fetchPage: async (target) => {
+        // Ask robots.txt before fetching; a redirect to another site is checked against that site too
+        // (and its page discarded if disallowed).
+        const requested = parsePublicUrl(target);
+        await assertRobotsAllow(requested, POLICY, AGENT_TOKEN);
+        const page = await safeFetch(requested.toString(), POLICY);
+        if (page.finalUrl.origin !== requested.origin) await assertRobotsAllow(page.finalUrl, POLICY, AGENT_TOKEN);
+        return page;
+      },
+      ai,
+      log: (message, data) => logger.warn(message, { ...ids, ...data }),
+    });
+
+    await db.runTransaction(async (tx) => {
+      const current = (await tx.get(ref)).data() as StoredListing | undefined;
+      const update = outcomeUpdate(current, attempt, outcome);
+      if (!update) return;
+      tx.update(ref, {
+        ...update,
+        'extraction.updatedAt': FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    });
+    // Never log the URL or page content (it may carry personal data in query parameters).
+    logger.info('Extraction finished', {
+      ...ids,
+      status: outcome.status,
+      error: outcome.error,
+      fields: Object.keys(outcome.facts).length,
+    });
+  },
+);

@@ -1,0 +1,212 @@
+package com.gusgol.homing.feature.listings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gusgol.homing.core.designsystem.icon.HomingIcons
+import com.gusgol.homing.core.designsystem.theme.HomingTheme
+import com.gusgol.homing.core.domain.search.Search
+import com.gusgol.homing.resources.Res
+import com.gusgol.homing.resources.capture_body
+import com.gusgol.homing.resources.capture_choose_search
+import com.gusgol.homing.resources.capture_link_label
+import com.gusgol.homing.resources.capture_link_placeholder
+import com.gusgol.homing.resources.capture_no_searches
+import com.gusgol.homing.resources.capture_save
+import com.gusgol.homing.resources.capture_search_required
+import com.gusgol.homing.resources.capture_title
+import com.gusgol.homing.resources.common_retry
+import com.gusgol.homing.ui.LoadState
+import com.gusgol.homing.ui.components.FormScaffold
+import com.gusgol.homing.ui.components.HomingTextField
+import com.gusgol.homing.ui.components.MessageBanner
+import com.gusgol.homing.ui.components.PrimaryActionButton
+import com.gusgol.homing.ui.components.text
+import org.jetbrains.compose.resources.stringResource
+
+/** Paste (or receive from the share sheet) a listing link and pick the Search it goes to. */
+@Composable
+fun CaptureScreen(
+    viewModel: CaptureViewModel,
+    onBack: () -> Unit,
+    onSaved: (SavedCapture) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val searches by viewModel.searches.collectAsStateWithLifecycle()
+    LaunchedEffect(state.saved) { state.saved?.let(onSaved) }
+    CaptureContent(
+        link = viewModel.link,
+        state = state,
+        searches = if (viewModel.choosesSearch) searches else null,
+        onLinkEdited = viewModel::onLinkEdited,
+        onSelect = viewModel::select,
+        onRetry = viewModel::retry,
+        onSubmit = viewModel::submit,
+        onBack = onBack,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun CaptureContent(
+    link: TextFieldState,
+    state: CaptureUiState,
+    searches: LoadState<List<Search>>?,
+    onLinkEdited: () -> Unit,
+    onSelect: (String) -> Unit,
+    onRetry: () -> Unit,
+    onSubmit: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FormScaffold(
+        title = stringResource(Res.string.capture_title),
+        body = stringResource(Res.string.capture_body),
+        onBack = onBack,
+        footer = {
+            PrimaryActionButton(
+                text = stringResource(Res.string.capture_save),
+                onClick = onSubmit,
+                loading = state.submitting,
+                modifier = Modifier.padding(horizontal = HomingTheme.spacing.pageMargin),
+            )
+        },
+        modifier = modifier,
+    ) {
+        MessageBanner(message = state.error.text(), isError = true)
+        HomingTextField(
+            state = link,
+            onEdited = onLinkEdited,
+            label = stringResource(Res.string.capture_link_label),
+            placeholder = stringResource(Res.string.capture_link_placeholder),
+            leadingIcon = HomingIcons.Link,
+            error = state.linkError,
+            keyboardType = KeyboardType.Uri,
+            imeAction = if (searches == null) ImeAction.Done else ImeAction.Next,
+            onImeAction = if (searches == null) onSubmit else null,
+            enabled = !state.submitting,
+        )
+        if (searches != null) {
+            SearchChooser(searches, state.selectedSearchId, state.searchError != null, onSelect, onRetry)
+        }
+    }
+}
+
+@Composable
+private fun SearchChooser(
+    searches: LoadState<List<Search>>,
+    selectedId: String?,
+    showRequired: Boolean,
+    onSelect: (String) -> Unit,
+    onRetry: () -> Unit,
+) {
+    val spacing = HomingTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.gutterSm)) {
+        Text(
+            text = stringResource(Res.string.capture_choose_search),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.semantics { heading() },
+        )
+        when (searches) {
+            LoadState.Loading -> {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
+
+            is LoadState.Failed -> {
+                MessageBanner(message = searches.error.text(), isError = true)
+                TextButton(onClick = onRetry) { Text(stringResource(Res.string.common_retry)) }
+            }
+
+            is LoadState.Ready -> {
+                if (searches.value.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.capture_no_searches),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Column(
+                    modifier = Modifier.selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(spacing.gutterSm),
+                ) {
+                    val onlyOne = searches.value.singleOrNull()?.id
+                    searches.value.forEach { search ->
+                        SearchOption(
+                            search,
+                            selected = search.id == (selectedId ?: onlyOne),
+                            onSelect = { onSelect(search.id) },
+                        )
+                    }
+                }
+                if (showRequired) {
+                    Text(
+                        text = stringResource(Res.string.capture_search_required),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchOption(
+    search: Search,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) colors.secondaryContainer else colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier.padding(
+                    horizontal = HomingTheme.spacing.gutterSm,
+                    vertical = HomingTheme.spacing.gutterXs,
+                ),
+        ) {
+            RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(HomingTheme.spacing.gutterSm))
+            Text(
+                text = search.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

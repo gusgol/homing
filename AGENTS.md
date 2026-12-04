@@ -69,7 +69,8 @@ Current Gradle modules (see [ADR 0001](docs/adr/0001-firebase-kmp-integration.md
 | `:core` | Firebase-free shared code, by package: `core.domain` (models, repository interfaces, use cases, validation — no Compose/Android/iOS), `navigation`, `feature.*` (UI + state per feature) |
 | `:core:designsystem` | `HomingTheme`: Material 3 colors, typography, shapes, bundled fonts, and tokens (spacing, motion, elevation), implementing [docs/design/design-system.md](docs/design/design-system.md) |
 | `:data:firebase` | Firebase adapters (GitLive) implementing `core.domain` interfaces |
-| `firebase/` | Security Rules and indexes; Cloud Functions will live in a separate backend folder (TypeScript unless justified) |
+| `firebase/` | Security Rules and indexes |
+| `functions/` | Cloud Functions (TypeScript): listing extraction ([ADR 0005](docs/adr/0005-listings-and-url-extraction.md)) |
 
 ### Modularization rules
 
@@ -117,7 +118,7 @@ Provider SDK types (Firestore snapshots, `FirebaseUser`, provider exceptions, AI
 - Environments: local = Emulator Suite, dev = `gusgol-homing-dev`, prod = not yet created. Client config files are gitignored; see README.
 - Privileged credentials (Admin SDK, service accounts, AI provider keys) never ship in the client.
 
-Initial Firestore shape (a proposal; validate and record in an ADR before implementing each collection; `users/{uid}` is recorded in [ADR 0002](docs/adr/0002-authentication-and-user-profile.md), `searches` and `members` in [ADR 0003](docs/adr/0003-search-data-model-and-membership.md), invitations and membership changes in [ADR 0004](docs/adr/0004-invitations-and-membership-changes.md)):
+Initial Firestore shape (a proposal; validate and record in an ADR before implementing each collection; `users/{uid}` is recorded in [ADR 0002](docs/adr/0002-authentication-and-user-profile.md), `searches` and `members` in [ADR 0003](docs/adr/0003-search-data-model-and-membership.md), invitations and membership changes in [ADR 0004](docs/adr/0004-invitations-and-membership-changes.md), listings and URL extraction in [ADR 0005](docs/adr/0005-listings-and-url-extraction.md)):
 
 ```
 users/{uid}

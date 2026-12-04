@@ -10,13 +10,26 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // A recreated activity already handled its launch link.
-        if (savedInstanceState == null) intent?.dataString?.let(::openUrl)
+        // A recreated activity already handled its launch intent.
+        if (savedInstanceState == null) handle(intent)
         setContent { App(AppGraph.dependencies) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.dataString?.let(::openUrl)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent?) {
+        when (intent?.action) {
+            // Only plain text is read from shares; nothing else in the intent is trusted or used.
+            Intent.ACTION_SEND -> {
+                if (intent.type == "text/plain") intent.getStringExtra(Intent.EXTRA_TEXT)?.let(::shareText)
+            }
+
+            else -> {
+                intent?.dataString?.let(::openUrl)
+            }
+        }
     }
 }

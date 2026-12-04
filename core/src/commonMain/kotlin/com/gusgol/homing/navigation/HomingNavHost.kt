@@ -27,6 +27,7 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.core.domain.auth.AuthUser
+import com.gusgol.homing.core.domain.listing.ListingRepository
 import com.gusgol.homing.core.domain.search.InviteLink
 import com.gusgol.homing.core.domain.search.InviteToken
 import com.gusgol.homing.core.domain.search.MembershipRepository
@@ -38,6 +39,10 @@ import com.gusgol.homing.feature.auth.SignInViewModel
 import com.gusgol.homing.feature.auth.SignUpScreen
 import com.gusgol.homing.feature.auth.SignUpViewModel
 import com.gusgol.homing.feature.auth.WelcomeScreen
+import com.gusgol.homing.feature.listings.CaptureScreen
+import com.gusgol.homing.feature.listings.CaptureViewModel
+import com.gusgol.homing.feature.listings.ListingReviewScreen
+import com.gusgol.homing.feature.listings.ListingReviewViewModel
 import com.gusgol.homing.feature.members.InviteMemberScreen
 import com.gusgol.homing.feature.members.InviteMemberViewModel
 import com.gusgol.homing.feature.members.JoinSearchScreen
@@ -120,6 +125,23 @@ data class JoinSearchDestination(
 @Serializable
 data object OpenInviteDestination : NavKey
 
+/**
+ * Captures a listing link: into [searchId] when adding from a Search, or into a Search the person picks
+ * when [sharedText] came from another app.
+ */
+@Serializable
+data class CaptureDestination(
+    val searchId: String? = null,
+    val sharedText: String? = null,
+) : NavKey
+
+/** Review and correct a listing's facts. */
+@Serializable
+data class ListingReviewDestination(
+    val searchId: String,
+    val listingId: String,
+) : NavKey
+
 /** Tabs of the signed-in bottom bar, in order. */
 internal val topLevelDestinations: List<NavKey> = listOf(SearchesDestination, ProfileDestination)
 
@@ -142,6 +164,8 @@ internal val navKeySerializers =
             subclass(InviteMemberDestination::class, InviteMemberDestination.serializer())
             subclass(JoinSearchDestination::class, JoinSearchDestination.serializer())
             subclass(OpenInviteDestination::class, OpenInviteDestination.serializer())
+            subclass(CaptureDestination::class, CaptureDestination.serializer())
+            subclass(ListingReviewDestination::class, ListingReviewDestination.serializer())
         }
     }
 
@@ -228,7 +252,9 @@ fun SignedInNavHost(
     user: AuthUser,
     searches: SearchRepository,
     memberships: MembershipRepository,
+    listings: ListingRepository,
     pendingInvites: PendingInvites,
+    pendingShares: PendingShares,
     onSignOut: () -> Unit,
 ) {
     val backStack = rememberNavBackStack(navSavedStateConfiguration, SearchesDestination)
@@ -238,6 +264,13 @@ fun SignedInNavHost(
         pendingInvite?.let { link ->
             backStack.add(JoinSearchDestination(link.searchId, link.token.value))
             pendingInvites.consume(link)
+        }
+    }
+    val pendingShare by pendingShares.text.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingShare) {
+        pendingShare?.let { text ->
+            backStack.add(CaptureDestination(sharedText = text))
+            pendingShares.consume(text)
         }
     }
     Scaffold(
@@ -274,10 +307,34 @@ fun SignedInNavHost(
                     }
                     entry<SearchDestination> { key ->
                         SearchWorkspaceScreen(
-                            viewModel = viewModel { SearchWorkspaceViewModel(key.searchId, searches) },
+                            viewModel = viewModel { SearchWorkspaceViewModel(key.searchId, searches, listings) },
+                            onAddListing = { backStack.add(CaptureDestination(searchId = key.searchId)) },
+                            onOpenListing = { listingId ->
+                                backStack.add(ListingReviewDestination(key.searchId, listingId))
+                            },
                             onBack = { backStack.back() },
                             onEdit = { backStack.add(SearchEditorDestination(key.searchId)) },
                             onMembers = { backStack.add(MembersDestination(key.searchId)) },
+                        )
+                    }
+                    entry<CaptureDestination> { key ->
+                        CaptureScreen(
+                            viewModel =
+                                viewModel { CaptureViewModel(user, key.searchId, key.sharedText, searches, listings) },
+                            onBack = { backStack.back() },
+                            onSaved = { saved ->
+                                backStack.removeLastOrNull()
+                                // From the share sheet, land in the Search the listing went to.
+                                if (key.searchId == null) backStack.add(SearchDestination(saved.searchId))
+                                backStack.add(ListingReviewDestination(saved.searchId, saved.listingId))
+                            },
+                        )
+                    }
+                    entry<ListingReviewDestination> { key ->
+                        ListingReviewScreen(
+                            viewModel = viewModel { ListingReviewViewModel(key.searchId, key.listingId, listings) },
+                            onBack = { backStack.back() },
+                            onSaved = { backStack.back() },
                         )
                     }
                     entry<SearchEditorDestination> { key ->

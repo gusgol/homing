@@ -209,6 +209,129 @@ service cloud.firestore {
           && !(memberId in getAfter(searchPath(searchId)).data.memberIds);
       }
 
+      // Listings (issue #6). One listing belongs to exactly one Search; any member reads, captures, and
+      // edits facts. The backend (Admin SDK, outside these rules) owns `extraction` and `provenance` and
+      // only fills facts that are still empty and were never edited. See ADR 0005.
+      match /listings/{listingId} {
+        function listingKeys() {
+          return ['source', 'extraction', 'facts', 'provenance', 'edited', 'reviewed', 'createdBy',
+            'createdAt', 'updatedAt'];
+        }
+
+        function factKeys() {
+          return ['title', 'description', 'listingType', 'price', 'condoFee', 'iptu', 'iptuPeriod', 'areaM2',
+            'bedrooms', 'suites', 'bathrooms', 'parkingSpaces', 'address', 'neighborhood', 'city', 'state',
+            'imageUrls', 'location'];
+        }
+
+        function nullOrMoney(value) {
+          return value == null || (value is map
+            && value.keys().hasAll(['amountMinor', 'currency'])
+            && value.keys().hasOnly(['amountMinor', 'currency'])
+            && value.amountMinor is int
+            && value.amountMinor >= 0
+            && value.amountMinor <= 10000000000000
+            && value.currency == 'BRL');
+        }
+
+        function nullOrCount(value) {
+          return value == null || (value is int && value >= 0 && value <= 99);
+        }
+
+        function nullOrLocation(value) {
+          return value == null || (value is map
+            && value.keys().hasAll(['latitude', 'longitude'])
+            && value.keys().hasOnly(['latitude', 'longitude'])
+            && value.latitude is number && value.latitude >= -90 && value.latitude <= 90
+            && value.longitude is number && value.longitude >= -180 && value.longitude <= 180);
+        }
+
+        function validFacts(facts) {
+          return facts is map
+            && facts.keys().hasOnly(factKeys())
+            && nullOrStringUpTo(facts.get('title', null), 200)
+            && nullOrStringUpTo(facts.get('description', null), 5000)
+            && facts.get('listingType', null) in [null, 'sale', 'rent']
+            && nullOrMoney(facts.get('price', null))
+            && nullOrMoney(facts.get('condoFee', null))
+            && nullOrMoney(facts.get('iptu', null))
+            && facts.get('iptuPeriod', null) in [null, 'monthly', 'yearly']
+            && (facts.get('areaM2', null) == null
+              || (facts.areaM2 is number && facts.areaM2 > 0 && facts.areaM2 <= 1000000))
+            && nullOrCount(facts.get('bedrooms', null))
+            && nullOrCount(facts.get('suites', null))
+            && nullOrCount(facts.get('bathrooms', null))
+            && nullOrCount(facts.get('parkingSpaces', null))
+            && nullOrStringUpTo(facts.get('address', null), 300)
+            && nullOrStringUpTo(facts.get('neighborhood', null), 120)
+            && nullOrStringUpTo(facts.get('city', null), 120)
+            && nullOrStringUpTo(facts.get('state', null), 60)
+            && (facts.get('imageUrls', []) is list && facts.get('imageUrls', []).size() <= 30)
+            && nullOrLocation(facts.get('location', null));
+        }
+
+        function validEdited(edited) {
+          return edited is list && edited.size() <= 18 && edited.toSet().hasOnly(factKeys());
+        }
+
+        allow read: if isSearchMember(searchId);
+
+        // Captured from a URL by a member: the original URL is stored at once and extraction starts
+        // pending, so a failed extraction never loses the source.
+        allow create: if isSearchMember(searchId)
+          && request.resource.data.keys().hasAll(listingKeys())
+          && request.resource.data.keys().hasOnly(listingKeys())
+          && request.resource.data.source.keys().hasOnly(['type', 'url', 'host', 'capturedBy', 'capturedAt'])
+          && request.resource.data.source.type == 'url'
+          && request.resource.data.source.url is string
+          && request.resource.data.source.url.size() <= 2048
+          && request.resource.data.source.url.matches('^https?://[^\\s]+$')
+          && request.resource.data.source.host is string
+          && request.resource.data.source.host.size() <= 253
+          && request.resource.data.source.capturedBy == request.auth.uid
+          && request.resource.data.source.capturedAt == request.time
+          && request.resource.data.extraction == {
+            'status': 'pending', 'attempt': 0, 'error': null, 'updatedAt': request.time
+          }
+          && validFacts(request.resource.data.facts)
+          && request.resource.data.provenance == {}
+          && validEdited(request.resource.data.edited)
+          && request.resource.data.reviewed is bool
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        // A member reviews or corrects facts.
+        function editsFacts() {
+          return request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['facts', 'edited', 'reviewed', 'updatedAt'])
+            && validFacts(request.resource.data.facts)
+            && validEdited(request.resource.data.edited)
+            && request.resource.data.reviewed is bool
+            && request.resource.data.updatedAt == request.time;
+        }
+
+        // A bounded number of retries, once the backend finished or has been stuck for 2 minutes
+        // (Extraction.MAX_ATTEMPT and STUCK_AFTER in the client).
+        function retriesExtraction() {
+          let current = resource.data.extraction;
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['extraction', 'updatedAt'])
+            && current.attempt < 3
+            && (current.status in ['failed', 'partial']
+              || (current.status in ['pending', 'processing']
+                && request.time > current.updatedAt + duration.value(2, 'm')))
+            && request.resource.data.extraction == {
+              'status': 'pending', 'attempt': current.attempt + 1, 'error': null, 'updatedAt': request.time
+            }
+            && request.resource.data.updatedAt == request.time;
+        }
+
+        allow update: if isSearchMember(searchId) && (editsFacts() || retriesExtraction());
+
+        // Deleting listings (and their images) arrives with issue #8/#13.
+        allow delete: if false;
+      }
+
       // Invitations (issue #5). The document id is the SHA-256 of a random token carried only by the
       // invite link, so the database never stores a usable secret. Only the owner creates, lists, and
       // revokes; only the invited account (matching email) can read one by id and accept it.

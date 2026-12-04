@@ -22,6 +22,9 @@ class NavKeySerializersTest {
                 InviteMemberDestination("s1"),
                 JoinSearchDestination("s1", "0".repeat(64)),
                 OpenInviteDestination,
+                CaptureDestination(),
+                CaptureDestination("s1", "Olha https://example.test/a"),
+                ListingReviewDestination("s1", "l1"),
             )
 
         destinations.forEach { key ->

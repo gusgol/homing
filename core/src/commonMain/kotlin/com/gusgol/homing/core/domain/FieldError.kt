@@ -13,4 +13,13 @@ enum class FieldError {
 
     /** Text that holds no valid Homing invite link. */
     InvalidInviteLink,
+
+    /** Text that holds no http(s) link. */
+    InvalidUrl,
+
+    /** A link Homing won't read: private address, odd port, or credentials in it. */
+    UnsupportedUrl,
+
+    /** Not a number in the expected format. */
+    InvalidNumber,
 }
