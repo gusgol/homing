@@ -42,3 +42,23 @@ Data model and rules: [ADR 0003](adr/0003-search-data-model-and-membership.md).
   shows them and they sync later (see ADR 0003).
 - **Privacy fix found in testing:** the Firestore local cache is cleared on sign-out, so a second account on
   the same device can't see the first account's cached Searches.
+
+## 05 — Invite and manage collaborators (#5)
+
+Data model and rules: [ADR 0004](adr/0004-invitations-and-membership-changes.md).
+
+- **No Cloud Functions:** invitations are enforced by Security Rules only, because Functions need the Blaze
+  plan (your billing decision). Nothing in the design has to change when Functions arrive.
+- **Link, not email:** Homing doesn't send emails. The owner gets a link to share (share sheet) or copy.
+  The invited person opens it, or pastes it under *Abrir convite* on the Searches screen.
+- **Bound to the invitee's email:** only the account signed in with the invited address can accept. Other
+  accounts see "invalid invite"; the owner sees "this invite is for another account".
+- **7-day expiry**, checked by the rules; the owner can revoke pending invites at any time.
+- **Link shown once:** only a hash of the token is stored, so a lost link means creating a new invite.
+- **Roles:** one owner plus members. The owner invites and removes; members can leave; the owner can't
+  leave or be removed. Ownership transfer isn't supported yet.
+- **Pending invites** are visible to the owner only.
+- **Editing** stays open to every member (as in #4).
+- **Known risk:** accounts aren't email-verified yet, so someone who registers the invitee's address first
+  could accept if they also got the link. Follow-up: require verified email once sign-up verifies it.
+- **Custom scheme `homing://`** instead of https App Links / Universal Links, which need a hosted domain.

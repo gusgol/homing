@@ -419,7 +419,8 @@ private fun expiresText(
 ): String {
     // A new invitation shows its full lifetime until the server timestamp arrives.
     val left = invitation.expiresAt?.let { it - now } ?: Invitation.INVITATION_TTL
-    val days = left.inWholeDays.toInt()
+    // Round up, so a fresh invitation reads "7 days" rather than "6".
+    val days = kotlin.math.ceil(left / 1.days).toInt()
     return if (left < 1.days) {
         stringResource(Res.string.members_invite_expires_today)
     } else {
