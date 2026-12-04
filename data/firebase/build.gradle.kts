@@ -46,6 +46,9 @@ kotlin {
             implementation(libs.gitlive.firebase.firestore)
             implementation(libs.gitlive.firebase.storage)
         }
+        androidMain.dependencies {
+            implementation(libs.firebase.appcheck.playintegrity)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)

@@ -188,3 +188,7 @@ CI (`.github/workflows/ci.yml`) runs formatting, module dependency rules, JVM co
 ## Localization
 
 The default locale is Brazilian Portuguese (pt-BR): `core/src/commonMain/composeResources/values/strings.xml`. English lives in `values-en/`. All user-facing text goes through string resources.
+
+## Operations
+
+See the [operations runbook](docs/operations.md) for data deletion, retention, App Check, and emulator checks.

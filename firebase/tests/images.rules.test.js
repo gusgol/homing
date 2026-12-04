@@ -128,6 +128,16 @@ describe('source images in Storage', () => {
     await assertFails(upload('alice', 'searches/s1/listings/l1/source/original.jpg'));
   });
 
+  test('a pending account deletion blocks both media reads and uploads', async () => {
+    await assertSucceeds(getBytes(ref(ctx('bob').storage(), 'searches/s1/listings/l1/source/original.jpg')));
+    await env.withSecurityRulesDisabled(async (admin) => {
+      await setDoc(doc(admin.firestore(), 'accountDeletions/bob'), { requestedAt: Timestamp.now() });
+    });
+    await assertFails(getBytes(ref(ctx('bob').storage(), 'searches/s1/listings/l1/source/original.jpg')));
+    await assertFails(upload('bob'));
+    await assertSucceeds(upload('alice', 'searches/s1/listings/l10/source/original.jpg'));
+  });
+
   test('other paths stay closed', async () => {
     await assertFails(upload('bob', 'searches/s1/listings/l9/source/other.jpg'));
     await assertFails(upload('bob', 'users/bob/avatar.jpg'));

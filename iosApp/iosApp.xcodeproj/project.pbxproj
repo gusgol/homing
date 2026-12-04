@@ -11,6 +11,7 @@
 		A1F0000000000000000000B2 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A1F0000000000000000000C2 /* FirebaseAuth */; };
 		A1F0000000000000000000B3 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = A1F0000000000000000000C3 /* FirebaseFirestore */; };
 		A1F0000000000000000000B4 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = A1F0000000000000000000C4 /* FirebaseStorage */; };
+		A1F0000000000000000000B5 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = A1F0000000000000000000C5 /* FirebaseAppCheck */; };
 		E1A0000000000000000000AB /* HomingShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E1A0000000000000000000A1 /* HomingShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -95,6 +96,7 @@
 				A1F0000000000000000000B2 /* FirebaseAuth in Frameworks */,
 				A1F0000000000000000000B3 /* FirebaseFirestore in Frameworks */,
 				A1F0000000000000000000B4 /* FirebaseStorage in Frameworks */,
+				A1F0000000000000000000B5 /* FirebaseAppCheck in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -155,6 +157,7 @@
 				A1F0000000000000000000C2 /* FirebaseAuth */,
 				A1F0000000000000000000C3 /* FirebaseFirestore */,
 				A1F0000000000000000000C4 /* FirebaseStorage */,
+				A1F0000000000000000000C5 /* FirebaseAppCheck */,
 			);
 			productName = iosApp;
 			productReference = 4FE2B204659764167EC9512B /* Homing.app */;
@@ -590,6 +593,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A1F0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseStorage;
+		};
+		A1F0000000000000000000C5 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

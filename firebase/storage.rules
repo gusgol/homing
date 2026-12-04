@@ -5,6 +5,7 @@ service firebase.storage {
   match /b/{bucket}/o {
     function isSearchMember(searchId) {
       return request.auth != null
+        && !firestore.exists(/databases/(default)/documents/accountDeletions/$(request.auth.uid))
         && request.auth.uid in
           firestore.get(/databases/(default)/documents/searches/$(searchId)).data.memberIds;
     }

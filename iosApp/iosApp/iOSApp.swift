@@ -1,3 +1,4 @@
+import FirebaseAppCheck
 import FirebaseCore
 import Shared
 import SwiftUI
@@ -7,10 +8,16 @@ struct iOSApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        // Reads the GoogleService-Info.plist copied in for this build's environment (HOMING_FIREBASE_ENV).
-        FirebaseApp.configure()
         // Set HOMING_FIREBASE_EMULATOR_HOST (e.g. 127.0.0.1) to use the local Emulator Suite; empty = real project.
         let emulatorHost = Bundle.main.object(forInfoDictionaryKey: "HomingFirebaseEmulatorHost") as? String
+        if emulatorHost?.isEmpty != false {
+            #if DEBUG && targetEnvironment(simulator)
+                AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
+            #else
+                AppCheck.setAppCheckProviderFactory(DeviceCheckProviderFactory())
+            #endif
+        }
+        FirebaseApp.configure()
         AppBackendKt.initializeBackend(firebaseEmulatorHost: emulatorHost)
     }
 

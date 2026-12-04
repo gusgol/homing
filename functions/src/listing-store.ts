@@ -58,9 +58,10 @@ export const DAILY_QUOTA = 50;
 export function quotaDecision(
   quota: { day?: string; count?: number } | undefined,
   today: string,
+  limit = DAILY_QUOTA,
 ): { allowed: boolean; next: { day: string; count: number } } {
   const count = quota?.day === today ? (quota.count ?? 0) : 0;
-  return count >= DAILY_QUOTA
+  return count >= limit
     ? { allowed: false, next: { day: today, count } }
     : { allowed: true, next: { day: today, count: count + 1 } };
 }
