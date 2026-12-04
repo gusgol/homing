@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -23,6 +26,7 @@ import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -50,7 +54,11 @@ import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.designsystem.theme.homingCardShadow
 import com.gusgol.homing.core.designsystem.theme.tabularNumbers
+import com.gusgol.homing.core.domain.listing.BrNumbers
 import com.gusgol.homing.core.domain.listing.ListingFeed
+import com.gusgol.homing.core.domain.listing.ListingFilter
+import com.gusgol.homing.core.domain.listing.ListingSort
+import com.gusgol.homing.core.domain.listing.ListingStatus
 import com.gusgol.homing.core.domain.listing.MapPin
 import com.gusgol.homing.core.domain.listing.mapProjection
 import com.gusgol.homing.core.domain.search.Search
@@ -58,6 +66,7 @@ import com.gusgol.homing.platform.NativeListingMap
 import com.gusgol.homing.platform.isListingMapAvailable
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.common_back
+import com.gusgol.homing.resources.filter_empty
 import com.gusgol.homing.resources.map_close_preview
 import com.gusgol.homing.resources.map_empty_body
 import com.gusgol.homing.resources.map_empty_title
@@ -103,10 +112,13 @@ fun SearchWorkspaceScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listings by viewModel.listings.collectAsStateWithLifecycle()
     val view by viewModel.view.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
     SearchWorkspaceContent(
         state = state,
         listings = listings,
         view = view,
+        filter = filter,
+        onFilter = viewModel::setFilter,
         onShowMode = viewModel::show,
         onSelectPin = viewModel::selectPin,
         onBack = onBack,
@@ -133,6 +145,8 @@ internal fun SearchWorkspaceContent(
     onAddListing: () -> Unit,
     onOpenListing: (String) -> Unit,
     onRetry: () -> Unit,
+    filter: ListingFilter = ListingFilter(),
+    onFilter: (ListingFilter) -> Unit = {},
     modifier: Modifier = Modifier,
     mapAvailable: Boolean = isListingMapAvailable(),
     map: MapSlot = {
@@ -223,6 +237,8 @@ internal fun SearchWorkspaceContent(
                 } else {
                     ListingsContent(
                         listings = listings,
+                        filter = filter,
+                        onFilter = onFilter,
                         view = view,
                         onShowMode = onShowMode,
                         onSelectPin = onSelectPin,
@@ -279,6 +295,8 @@ internal typealias MapSlot = @Composable (
 @Composable
 private fun ListingsContent(
     listings: LoadState<ListingFeed>,
+    filter: ListingFilter,
+    onFilter: (ListingFilter) -> Unit,
     view: WorkspaceViewState,
     onShowMode: (WorkspaceMode) -> Unit,
     onSelectPin: (String?) -> Unit,
@@ -295,14 +313,28 @@ private fun ListingsContent(
         }
 
         is LoadState.Failed -> {
-            ErrorContent(stringResource(Res.string.search_listings_error), listings.error, onRetry, modifier)
+            Column(modifier) {
+                FilterControls(filter, onFilter)
+                ErrorContent(
+                    stringResource(Res.string.search_listings_error),
+                    listings.error,
+                    onRetry,
+                    Modifier.fillMaxSize(),
+                )
+            }
         }
 
         is LoadState.Ready -> {
             val feed = listings.value
             Column(modifier) {
                 if (feed.fromCache) OfflineNotice()
-                if (feed.listings.isEmpty()) {
+                FilterControls(filter, onFilter)
+                if (feed.listings.isEmpty() && filter != ListingFilter()) {
+                    Text(
+                        stringResource(Res.string.filter_empty),
+                        modifier = Modifier.padding(HomingTheme.spacing.pageMargin),
+                    )
+                } else if (feed.listings.isEmpty()) {
                     MessageContent(
                         title = stringResource(Res.string.search_empty_title),
                         body = stringResource(Res.string.search_empty_body),
@@ -525,8 +557,7 @@ private fun ListingList(
         item(key = "summary", contentType = "summary") {
             Text(
                 text =
-                    pluralStringResource(Res.plurals.search_listings_count, feed.listings.size, feed.listings.size) +
-                        " · " + stringResource(Res.string.search_sorted_recent),
+                    pluralStringResource(Res.plurals.search_listings_count, feed.listings.size, feed.listings.size),
                 style = MaterialTheme.typography.labelLarge.tabularNumbers(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

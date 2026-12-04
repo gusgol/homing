@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.DataError
@@ -28,11 +29,22 @@ import com.gusgol.homing.core.domain.listing.ExtractionStatus
 import com.gusgol.homing.core.domain.listing.GeoPoint
 import com.gusgol.homing.core.domain.listing.ListingFacts
 import com.gusgol.homing.core.domain.listing.ListingFeed
+import com.gusgol.homing.core.domain.listing.ListingFilter
+import com.gusgol.homing.core.domain.listing.ListingStatus
 import com.gusgol.homing.core.domain.listing.Money
+import com.gusgol.homing.core.domain.listing.filterListings
 import com.gusgol.homing.core.domain.listing.listing
 import com.gusgol.homing.core.domain.search.search
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.common_retry
+import com.gusgol.homing.resources.filter_active
+import com.gusgol.homing.resources.filter_all
+import com.gusgol.homing.resources.filter_apply
+import com.gusgol.homing.resources.filter_location
+import com.gusgol.homing.resources.filter_min_price
+import com.gusgol.homing.resources.filter_reset
+import com.gusgol.homing.resources.filter_title
+import com.gusgol.homing.resources.filter_yes
 import com.gusgol.homing.resources.listing_untitled
 import com.gusgol.homing.resources.map_close_preview
 import com.gusgol.homing.resources.map_empty_title
@@ -55,6 +67,53 @@ import kotlin.time.Instant
 /** The Search list's states (issue #9), rendered with fixed data: no repositories, network or clock. */
 @OptIn(ExperimentalTestApi::class)
 class SearchWorkspaceContentTest {
+    @Test
+    fun combinedFiltersExcludeMissingDataAndReset() =
+        runComposeUiTest {
+            var filter by mutableStateOf(ListingFilter())
+            val homes =
+                listOf(
+                    listing("match", facts = ListingFacts(price = Money(20000), location = GeoPoint(1.0, 2.0))),
+                    listing("missing", facts = ListingFacts()),
+                )
+            setContent {
+                HomingTheme {
+                    Column {
+                        FilterControls(filter) { filter = it }
+                        filterListings(homes, filter, emptyMap()).forEach { Text(it.id) }
+                    }
+                }
+            }
+            onNodeWithText(getString(Res.string.filter_title)).performClick()
+            onNodeWithContentDescription(getString(Res.string.filter_min_price)).performTextInput("100")
+            val locationChoice = "${getString(Res.string.filter_location)}: ${getString(Res.string.filter_all)}"
+            onNodeWithText(locationChoice).performClick()
+            onNodeWithText(getString(Res.string.filter_yes)).performClick()
+            onNodeWithText(getString(Res.string.filter_apply)).performClick()
+            onNodeWithText("match").assertExists()
+            onNodeWithText("missing").assertDoesNotExist()
+            onNodeWithText(getString(Res.string.filter_reset)).performClick()
+            onNodeWithText("missing").assertExists()
+        }
+
+    @Test
+    fun filterDialogOpens() =
+        runComposeUiTest {
+            setContent { HomingTheme { FilterControls(ListingFilter()) {} } }
+            onNodeWithText(getString(Res.string.filter_title)).performClick()
+            onNodeWithText(getString(Res.string.filter_min_price)).assertIsDisplayed()
+        }
+
+    @Test
+    fun activeFiltersCanBeReset() =
+        runComposeUiTest {
+            var filter by mutableStateOf(ListingFilter(status = ListingStatus.Visited))
+            setContent { HomingTheme { FilterControls(filter) { filter = it } } }
+            onNodeWithText(getString(Res.string.filter_active)).assertIsDisplayed()
+            onNodeWithText(getString(Res.string.filter_reset)).performClick()
+            assertEquals(ListingFilter(), filter)
+        }
+
     private val aSearch = search("s1", "alice", "bob", name = "Próximo apartamento")
     private val events = mutableListOf<String>()
 
@@ -240,11 +299,14 @@ class SearchWorkspaceContentTest {
             // Partial: the address stands in for the missing title; no photo is a placeholder, not a gap.
             onNodeWithText("Rua das Flores, 10").assertExists()
             onAllNodesWithTag(ListingCardTags.COVER, useUnmergedTree = true).assertCountEquals(1)
-            onAllNodesWithTag(ListingCardTags.NO_PHOTO, useUnmergedTree = true).assertCountEquals(2)
+            onAllNodesWithTag(ListingCardTags.NO_PHOTO, useUnmergedTree = true).assertCountEquals(1)
             // Nothing extracted: still a card, named by its site.
             onNodeWithTag(SearchWorkspaceTags.LIST).assertExists()
+            onNodeWithTag(SearchWorkspaceTags.LIST).performScrollToNode(hasText("other.example.test"))
             onNodeWithText("other.example.test").assertExists()
+            onAllNodesWithTag(ListingCardTags.NO_PHOTO, useUnmergedTree = true).assertCountEquals(2)
 
+            onNodeWithTag(SearchWorkspaceTags.LIST).performScrollToNode(hasText("Apartamento com varanda"))
             onNodeWithText("Apartamento com varanda").performClick()
             assertEquals(listOf("open:full"), events)
         }

@@ -327,7 +327,16 @@ fun SignedInNavHost(
                     }
                     entry<SearchDestination> { key ->
                         SearchWorkspaceScreen(
-                            viewModel = viewModel { SearchWorkspaceViewModel(key.searchId, searches, listings) },
+                            viewModel =
+                                viewModel {
+                                    SearchWorkspaceViewModel(
+                                        key.searchId,
+                                        searches,
+                                        listings,
+                                        evaluations,
+                                        user.uid,
+                                    )
+                                },
                             onAddListing = { backStack.add(CaptureDestination(searchId = key.searchId)) },
                             onOpenListing = { listingId ->
                                 backStack.add(ListingDetailDestination(key.searchId, listingId))

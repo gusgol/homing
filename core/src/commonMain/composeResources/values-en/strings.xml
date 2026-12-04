@@ -352,4 +352,25 @@
     <string name="status_want_visit">Want to visit</string>
     <string name="status_visited">Visited</string>
     <string name="status_rejected">Rejected</string>
+    <string name="filter_title">Filters and sorting</string>
+    <string name="filter_reset">Clear filters</string>
+    <string name="filter_apply">Apply</string>
+    <string name="filter_empty">No listings match the filters.</string>
+    <string name="filter_invalid">Check the values and ranges.</string>
+    <string name="filter_min_price">Minimum price (R$)</string>
+    <string name="filter_max_price">Maximum price (R$)</string>
+    <string name="filter_min_area">Minimum area (m²)</string>
+    <string name="filter_max_area">Maximum area (m²)</string>
+    <string name="filter_bedrooms">Minimum bedrooms</string>
+    <string name="filter_status">Status</string>
+    <string name="filter_location">Map location</string>
+    <string name="filter_sort">Sort by</string>
+    <string name="filter_all">All</string>
+    <string name="filter_yes">With location</string>
+    <string name="filter_no">Without location</string>
+    <string name="filter_recent">Newest</string>
+    <string name="filter_price">Lowest price</string>
+    <string name="filter_area">Smallest area</string>
+    <string name="filter_rating">My rating</string>
+    <string name="filter_active">Filters active</string>
 </resources>

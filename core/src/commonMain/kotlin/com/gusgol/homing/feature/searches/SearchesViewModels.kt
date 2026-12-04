@@ -9,8 +9,12 @@ import com.gusgol.homing.core.domain.DataException
 import com.gusgol.homing.core.domain.FieldError
 import com.gusgol.homing.core.domain.Outcome
 import com.gusgol.homing.core.domain.auth.AuthUser
+import com.gusgol.homing.core.domain.listing.EvaluationRepository
 import com.gusgol.homing.core.domain.listing.ListingFeed
+import com.gusgol.homing.core.domain.listing.ListingFilter
 import com.gusgol.homing.core.domain.listing.ListingRepository
+import com.gusgol.homing.core.domain.listing.ListingSort
+import com.gusgol.homing.core.domain.listing.filterListings
 import com.gusgol.homing.core.domain.search.Search
 import com.gusgol.homing.core.domain.search.SearchRepository
 import com.gusgol.homing.core.domain.search.SearchValidation
@@ -19,15 +23,13 @@ import com.gusgol.homing.ui.retryableState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,8 +59,12 @@ class SearchWorkspaceViewModel(
     searchId: String,
     repository: SearchRepository,
     listingRepository: ListingRepository,
+    evaluations: EvaluationRepository? = null,
+    userId: String = "",
 ) : ViewModel() {
     private val retries = MutableStateFlow(0)
+    private val mutableFilter = MutableStateFlow(ListingFilter())
+    val filter: StateFlow<ListingFilter> = mutableFilter.asStateFlow()
     val state: StateFlow<LoadState<Search?>> = retryableState(retries) { repository.search(searchId) }
 
     /**
@@ -67,13 +73,31 @@ class SearchWorkspaceViewModel(
      */
     val listings: StateFlow<LoadState<ListingFeed>> =
         retryableState(retries) {
-            listingRepository.listings(searchId).transformLatest { feed ->
-                if (feed.fromCache) {
-                    emit(feed.copy(fromCache = false))
-                    delay(OFFLINE_GRACE)
+            val feedFlow =
+                listingRepository.listings(searchId).transformLatest { feed ->
+                    if (feed.fromCache) {
+                        emit(feed.copy(fromCache = false))
+                        delay(OFFLINE_GRACE)
+                    }
+                    emit(feed)
                 }
-                emit(feed)
-            }
+            combine(feedFlow, mutableFilter) { feed, filter -> feed to filter }
+                .flatMapLatest { (feed, filter) ->
+                    if (filter.sort != ListingSort.Rating || evaluations == null || feed.listings.isEmpty()) {
+                        flowOf(feed.copy(listings = filterListings(feed.listings, filter, emptyMap())))
+                    } else {
+                        combine(
+                            feed.listings.map { listing ->
+                                evaluations.ratings(searchId, listing.id).map { ratings ->
+                                    listing.id to ratings.firstOrNull { it.uid == userId }?.stars
+                                }
+                            },
+                        ) { pairs ->
+                            val ratings = pairs.mapNotNull { (id, stars) -> stars?.let { id to it } }.toMap()
+                            feed.copy(listings = filterListings(feed.listings, filter, ratings))
+                        }
+                    }
+                }
         }
 
     private val mutableView = MutableStateFlow(WorkspaceViewState())
@@ -82,6 +106,11 @@ class SearchWorkspaceViewModel(
     val view: StateFlow<WorkspaceViewState> = mutableView.asStateFlow()
 
     fun retry() = retries.update { it + 1 }
+
+    fun setFilter(filter: ListingFilter) {
+        mutableFilter.value = filter
+        selectPin(null)
+    }
 
     fun show(mode: WorkspaceMode) = mutableView.update { it.copy(mode = mode) }
 

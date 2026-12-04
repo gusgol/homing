@@ -3,17 +3,28 @@ package com.gusgol.homing.feature.searches
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.gusgol.homing.core.domain.DataError
 import com.gusgol.homing.core.domain.FieldError
+import com.gusgol.homing.core.domain.Outcome
 import com.gusgol.homing.core.domain.auth.alice
+import com.gusgol.homing.core.domain.listing.Comment
+import com.gusgol.homing.core.domain.listing.EvaluationRepository
 import com.gusgol.homing.core.domain.listing.FakeListingRepository
+import com.gusgol.homing.core.domain.listing.Listing
 import com.gusgol.homing.core.domain.listing.ListingFacts
 import com.gusgol.homing.core.domain.listing.ListingFeed
+import com.gusgol.homing.core.domain.listing.ListingFilter
+import com.gusgol.homing.core.domain.listing.ListingSort
+import com.gusgol.homing.core.domain.listing.ListingStatus
+import com.gusgol.homing.core.domain.listing.Rating
 import com.gusgol.homing.core.domain.listing.listing
 import com.gusgol.homing.core.domain.search.FakeSearchRepository
 import com.gusgol.homing.core.domain.search.search
 import com.gusgol.homing.ui.LoadState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -36,6 +47,31 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchesViewModelsTest {
+    @Test
+    fun ratingSortUsesOnlyCurrentMemberAndRespondsToUpdates() =
+        runTest(dispatcher) {
+            val listings = FakeListingRepository()
+            listings.seed(listing("a"), listing("b"), listing("unrated"))
+            val evaluations = RatingFake()
+            evaluations.values.value =
+                mapOf(
+                    "a" to listOf(Rating("alice", 2, null), Rating("bob", 5, null)),
+                    "b" to listOf(Rating("alice", 5, null), Rating("bob", 1, null)),
+                )
+            val vm = SearchWorkspaceViewModel("s1", repository, listings, evaluations, "alice")
+            vm.listings.launchIn(backgroundScope)
+            vm.setFilter(ListingFilter(sort = ListingSort.Rating))
+            advanceUntilIdle()
+            assertEquals(listOf("b", "a", "unrated"), ready(vm).listings.map { it.id })
+            evaluations.values.value =
+                mapOf(
+                    "a" to listOf(Rating("alice", 5, null)),
+                    "b" to listOf(Rating("bob", 5, null)),
+                )
+            advanceUntilIdle()
+            assertEquals("a", ready(vm).listings.first().id)
+        }
+
     private lateinit var dispatcher: TestDispatcher
     private val repository = FakeSearchRepository()
 
@@ -222,4 +258,44 @@ class SearchesViewModelsTest {
         }
 
     private fun ready(vm: SearchWorkspaceViewModel) = assertIs<LoadState.Ready<ListingFeed>>(vm.listings.value).value
+}
+
+private class RatingFake : EvaluationRepository {
+    val values = MutableStateFlow<Map<String, List<Rating>>>(emptyMap())
+
+    override fun ratings(
+        searchId: String,
+        listingId: String,
+    ) = values.map { it[listingId].orEmpty() }
+
+    override fun comments(
+        searchId: String,
+        listingId: String,
+    ) = flowOf(emptyList<Comment>())
+
+    override suspend fun setStatus(
+        listing: Listing,
+        status: ListingStatus,
+        uid: String,
+    ): Outcome<Unit> = Outcome.Success(Unit)
+
+    override suspend fun rate(
+        searchId: String,
+        listingId: String,
+        uid: String,
+        stars: Int?,
+    ): Outcome<Unit> = Outcome.Success(Unit)
+
+    override suspend fun addComment(
+        searchId: String,
+        listingId: String,
+        authorId: String,
+        text: String,
+    ): Outcome<Unit> = Outcome.Success(Unit)
+
+    override suspend fun deleteComment(
+        searchId: String,
+        listingId: String,
+        commentId: String,
+    ): Outcome<Unit> = Outcome.Success(Unit)
 }
