@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +60,7 @@ import com.gusgol.homing.core.domain.listing.FactField
 import com.gusgol.homing.core.domain.listing.FactSource
 import com.gusgol.homing.core.domain.listing.IptuPeriod
 import com.gusgol.homing.core.domain.listing.Listing
+import com.gusgol.homing.core.domain.listing.ListingStatus
 import com.gusgol.homing.core.domain.listing.ListingType
 import com.gusgol.homing.core.domain.listing.Money
 import com.gusgol.homing.core.domain.listing.SourceType
@@ -94,6 +96,16 @@ import com.gusgol.homing.resources.detail_type_rent
 import com.gusgol.homing.resources.detail_type_sale
 import com.gusgol.homing.resources.detail_unknown
 import com.gusgol.homing.resources.detail_you
+import com.gusgol.homing.resources.evaluation_comments
+import com.gusgol.homing.resources.evaluation_delete
+import com.gusgol.homing.resources.evaluation_empty
+import com.gusgol.homing.resources.evaluation_invalid
+import com.gusgol.homing.resources.evaluation_policy
+import com.gusgol.homing.resources.evaluation_rating
+import com.gusgol.homing.resources.evaluation_retry
+import com.gusgol.homing.resources.evaluation_send
+import com.gusgol.homing.resources.evaluation_stars
+import com.gusgol.homing.resources.evaluation_status
 import com.gusgol.homing.resources.listing_needs_review
 import com.gusgol.homing.resources.listing_untitled
 import com.gusgol.homing.resources.review_error_title
@@ -112,6 +124,11 @@ import com.gusgol.homing.resources.review_missing_title
 import com.gusgol.homing.resources.review_section_details
 import com.gusgol.homing.resources.review_section_location
 import com.gusgol.homing.resources.review_section_price
+import com.gusgol.homing.resources.status_interested
+import com.gusgol.homing.resources.status_new
+import com.gusgol.homing.resources.status_rejected
+import com.gusgol.homing.resources.status_visited
+import com.gusgol.homing.resources.status_want_visit
 import com.gusgol.homing.ui.LoadState
 import com.gusgol.homing.ui.components.ErrorContent
 import com.gusgol.homing.ui.components.LoadingContent
@@ -133,6 +150,7 @@ private val PhotoWidth = 300.dp
 @Composable
 fun ListingDetailScreen(
     viewModel: ListingDetailViewModel,
+    evaluationViewModel: ListingEvaluationViewModel,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDeleted: () -> Unit,
@@ -200,7 +218,7 @@ fun ListingDetailScreen(
 
                     else -> {
                         Box(modifier = content, contentAlignment = Alignment.TopCenter) {
-                            DetailContent(value, state, viewModel)
+                            DetailContent(value, state, viewModel, evaluationViewModel)
                         }
                     }
                 }
@@ -255,6 +273,7 @@ private fun DetailContent(
     detail: ListingDetail,
     state: ListingDetailUiState,
     viewModel: ListingDetailViewModel,
+    evaluationViewModel: ListingEvaluationViewModel,
 ) {
     val listing = detail.listing
     val facts = listing.facts
@@ -276,6 +295,7 @@ private fun DetailContent(
             verticalArrangement = Arrangement.spacedBy(spacing.gutterMd),
         ) {
             Header(listing)
+            EvaluationContent(listing, viewModel, evaluationViewModel)
             if (listing.extraction.isRunning ||
                 listing.extraction.status == ExtractionStatus.Failed ||
                 (listing.extraction.status == ExtractionStatus.Partial && !listing.reviewed)
@@ -604,9 +624,106 @@ private fun History(
 }
 
 @Composable
-private fun name(person: Person): String =
+internal fun name(person: Person): String =
     when (person) {
         Person.You -> stringResource(Res.string.detail_you)
         is Person.Member -> person.name
         Person.Someone -> stringResource(Res.string.detail_someone)
     }
+
+@Composable
+internal fun statusText(status: ListingStatus): String =
+    stringResource(
+        when (status) {
+            ListingStatus.New -> Res.string.status_new
+            ListingStatus.Interested -> Res.string.status_interested
+            ListingStatus.WantToVisit -> Res.string.status_want_visit
+            ListingStatus.Visited -> Res.string.status_visited
+            ListingStatus.Rejected -> Res.string.status_rejected
+        },
+    )
+
+@Composable
+private fun EvaluationContent(
+    listing: Listing,
+    detail: ListingDetailViewModel,
+    vm: ListingEvaluationViewModel,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
+    val state by vm.state.collectAsStateWithLifecycle()
+    Column(verticalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterSm)) {
+        Text(stringResource(Res.string.evaluation_status), style = MaterialTheme.typography.titleSmall)
+        Box {
+            OutlinedButton(onClick = { expanded = true }) { Text(statusText(listing.status)) }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                ListingStatus.entries.forEach { status ->
+                    DropdownMenuItem(text = { Text(statusText(status)) }, onClick = {
+                        expanded = false
+                        detail.setStatus(status)
+                    })
+                }
+            }
+        }
+        when (val current = evaluation) {
+            LoadState.Loading -> {
+                LoadingContent(Modifier.fillMaxWidth())
+            }
+
+            is LoadState.Failed -> {
+                TextButton(onClick = vm::retry) { Text(stringResource(Res.string.evaluation_retry)) }
+            }
+
+            is LoadState.Ready -> {
+                val value = current.value
+                Text(stringResource(Res.string.evaluation_rating), style = MaterialTheme.typography.titleSmall)
+                Row {
+                    (1..5).forEach { stars ->
+                        val starLabel = stringResource(Res.string.evaluation_stars, stars)
+                        TextButton(
+                            onClick = { vm.rate(stars) },
+                            modifier = Modifier.semantics { contentDescription = starLabel },
+                            contentPadding = PaddingValues(HomingTheme.spacing.gutterXs),
+                        ) {
+                            Text(if (stars <= (value.myStars ?: 0)) "★" else "☆")
+                        }
+                    }
+                }
+                value.others.forEach { Text("${name(it.person)}: ${it.stars}/5") }
+                Text(stringResource(Res.string.evaluation_comments), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.evaluation_policy), style = MaterialTheme.typography.bodySmall)
+                if (value.comments.isEmpty()) Text(stringResource(Res.string.evaluation_empty))
+                value.comments.forEach { item ->
+                    Text(
+                        "${name(item.author)} · ${timeAgo(item.comment.createdAt, vm.now())}",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Text(item.comment.text)
+                    if (item.canDelete) {
+                        TextButton(onClick = {
+                            vm.deleteComment(item)
+                        }) { Text(stringResource(Res.string.evaluation_delete)) }
+                    }
+                }
+                OutlinedTextField(
+                    state = vm.draft,
+                    enabled = !state.sending,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.evaluation_comments)) },
+                    isError = state.invalidComment,
+                )
+                if (state.invalidComment) {
+                    Text(
+                        stringResource(Res.string.evaluation_invalid),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                MessageBanner(message = state.error.text(), isError = true)
+                OutlinedButton(
+                    onClick = vm::sendComment,
+                    enabled = !state.sending,
+                ) { Text(stringResource(Res.string.evaluation_send)) }
+            }
+        }
+    }
+}

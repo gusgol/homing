@@ -18,6 +18,7 @@ import com.gusgol.homing.core.domain.listing.ListingFacts
 import com.gusgol.homing.core.domain.listing.ListingFeed
 import com.gusgol.homing.core.domain.listing.ListingRepository
 import com.gusgol.homing.core.domain.listing.ListingSource
+import com.gusgol.homing.core.domain.listing.ListingStatus
 import com.gusgol.homing.core.domain.listing.ListingType
 import com.gusgol.homing.core.domain.listing.Money
 import com.gusgol.homing.core.domain.listing.SourceType
@@ -239,6 +240,9 @@ internal class FirestoreListingRepository(
         val createdAt: Timestamp? = null,
         val updatedAt: Timestamp? = null,
         val updatedBy: String? = null,
+        val status: String? = null,
+        val statusUpdatedBy: String? = null,
+        val statusUpdatedAt: Timestamp? = null,
     )
 
     @Serializable
@@ -371,6 +375,9 @@ internal fun FirestoreListingRepository.ListingFields.toListing(
         createdAt = createdAt?.toInstant(),
         updatedAt = updatedAt?.toInstant(),
         updatedBy = updatedBy,
+        status = ListingStatus.fromKey(status),
+        statusUpdatedBy = statusUpdatedBy,
+        statusUpdatedAt = statusUpdatedAt?.toInstant(),
     )
 
 internal fun FirestoreListingRepository.FactsFields.toFacts(): ListingFacts =

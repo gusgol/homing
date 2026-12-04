@@ -1,7 +1,13 @@
 package com.gusgol.homing.feature.listings
 
 import com.gusgol.homing.core.domain.DataError
+import com.gusgol.homing.core.domain.Outcome
+import com.gusgol.homing.core.domain.listing.Comment
+import com.gusgol.homing.core.domain.listing.EvaluationRepository
 import com.gusgol.homing.core.domain.listing.FakeListingRepository
+import com.gusgol.homing.core.domain.listing.Listing
+import com.gusgol.homing.core.domain.listing.ListingStatus
+import com.gusgol.homing.core.domain.listing.Rating
 import com.gusgol.homing.core.domain.listing.listing
 import com.gusgol.homing.core.domain.search.FakeMembershipRepository
 import com.gusgol.homing.core.domain.search.FakeSearchRepository
@@ -11,6 +17,7 @@ import com.gusgol.homing.core.domain.search.search
 import com.gusgol.homing.ui.LoadState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
@@ -56,7 +63,7 @@ class ListingDetailViewModelTest {
         user: String,
         id: String = "l1",
     ): ListingDetailViewModel {
-        val vm = ListingDetailViewModel("s1", id, user, listings, searches, memberships)
+        val vm = ListingDetailViewModel("s1", id, user, listings, FakeEvaluations, searches, memberships)
         vm.detail.launchIn(backgroundScope)
         advanceUntilIdle()
         return vm
@@ -137,4 +144,42 @@ class ListingDetailViewModelTest {
             advanceUntilIdle()
             assertNull(vm.ready())
         }
+}
+
+private object FakeEvaluations : EvaluationRepository {
+    override suspend fun setStatus(
+        listing: Listing,
+        status: ListingStatus,
+        uid: String,
+    ): Outcome<Unit> = Outcome.Success(Unit)
+
+    override fun ratings(
+        searchId: String,
+        listingId: String,
+    ) = flowOf(emptyList<Rating>())
+
+    override suspend fun rate(
+        searchId: String,
+        listingId: String,
+        uid: String,
+        stars: Int?,
+    ): Outcome<Unit> = Outcome.Success(Unit)
+
+    override fun comments(
+        searchId: String,
+        listingId: String,
+    ) = flowOf(emptyList<Comment>())
+
+    override suspend fun addComment(
+        searchId: String,
+        listingId: String,
+        authorId: String,
+        text: String,
+    ): Outcome<Unit> = Outcome.Success(Unit)
+
+    override suspend fun deleteComment(
+        searchId: String,
+        listingId: String,
+        commentId: String,
+    ): Outcome<Unit> = Outcome.Success(Unit)
 }

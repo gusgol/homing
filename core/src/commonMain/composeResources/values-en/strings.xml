@@ -337,4 +337,19 @@
         <item quantity="other">%1$d homes at this spot</item>
     </plurals>
     <string name="map_close_preview">Close</string>
+    <string name="evaluation_status">Status</string>
+    <string name="evaluation_rating">Your rating</string>
+    <string name="evaluation_comments">Comments</string>
+    <string name="evaluation_send">Send comment</string>
+    <string name="evaluation_empty">No comments yet.</string>
+    <string name="evaluation_delete">Delete comment</string>
+    <string name="evaluation_retry">Could not load. Try again</string>
+    <string name="evaluation_invalid">Comments must be at most 2,000 characters.</string>
+    <string name="evaluation_stars">%1$d of 5 stars</string>
+    <string name="evaluation_policy">Comments cannot be edited. You can delete your own.</string>
+    <string name="status_new">New</string>
+    <string name="status_interested">Interested</string>
+    <string name="status_want_visit">Want to visit</string>
+    <string name="status_visited">Visited</string>
+    <string name="status_rejected">Rejected</string>
 </resources>

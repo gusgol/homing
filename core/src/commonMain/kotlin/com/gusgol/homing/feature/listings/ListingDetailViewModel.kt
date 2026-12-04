@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gusgol.homing.core.domain.DataError
 import com.gusgol.homing.core.domain.Outcome
+import com.gusgol.homing.core.domain.listing.EvaluationRepository
 import com.gusgol.homing.core.domain.listing.Listing
 import com.gusgol.homing.core.domain.listing.ListingRepository
+import com.gusgol.homing.core.domain.listing.ListingStatus
 import com.gusgol.homing.core.domain.search.MembershipRepository
 import com.gusgol.homing.core.domain.search.SearchMember
 import com.gusgol.homing.core.domain.search.SearchRepository
@@ -40,6 +42,8 @@ data class ListingDetail(
     val addedBy: Person,
     /** Null until someone saved the facts. */
     val editedBy: Person?,
+    /** Null until someone set the status. */
+    val statusBy: Person? = null,
 )
 
 data class ListingDetailUiState(
@@ -57,6 +61,7 @@ class ListingDetailViewModel(
     private val listingId: String,
     private val userId: String,
     private val listings: ListingRepository,
+    private val evaluations: EvaluationRepository,
     private val searches: SearchRepository,
     private val memberships: MembershipRepository,
     private val clock: Clock = Clock.System,
@@ -74,8 +79,9 @@ class ListingDetailViewModel(
                     ListingDetail(
                         listing = it,
                         canDelete = it.canBeDeletedBy(userId, search?.ownerId),
-                        addedBy = person(it.source.capturedBy, people),
-                        editedBy = it.updatedBy?.let { uid -> person(uid, people) },
+                        addedBy = person(it.source.capturedBy, userId, people),
+                        editedBy = it.updatedBy?.let { uid -> person(uid, userId, people) },
+                        statusBy = it.statusUpdatedBy?.let { uid -> person(uid, userId, people) },
                     )
                 }
             }
@@ -113,6 +119,16 @@ class ListingDetailViewModel(
         }
     }
 
+    /** Changes the shared status for everyone in the Search; the last change wins. */
+    fun setStatus(status: ListingStatus) {
+        val listing = current()?.listing ?: return
+        if (listing.status == status) return
+        viewModelScope.launch {
+            val result = evaluations.setStatus(listing, status, userId)
+            mutableState.update { it.copy(error = (result as? Outcome.Failure)?.error) }
+        }
+    }
+
     fun askToDelete() {
         if (current()?.canDelete == true) mutableState.update { it.copy(confirmingDelete = true, deleteFailed = false) }
     }
@@ -137,23 +153,21 @@ class ListingDetailViewModel(
     }
 
     private fun current(): ListingDetail? = (detail.value as? LoadState.Ready)?.value
-
-    private fun person(
-        uid: String,
-        members: List<SearchMember>,
-    ): Person =
-        when {
-            uid == userId -> {
-                Person.You
-            }
-
-            else -> {
-                members
-                    .firstOrNull { it.uid == uid }
-                    ?.displayName
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let(Person::Member)
-                    ?: Person.Someone
-            }
-        }
 }
+
+/** Names [uid] as seen by [userId]: "you", a member's name, or "someone" (former member, or name not loaded). */
+internal fun person(
+    uid: String,
+    userId: String,
+    members: List<SearchMember>,
+): Person =
+    if (uid == userId) {
+        Person.You
+    } else {
+        members
+            .firstOrNull { it.uid == uid }
+            ?.displayName
+            ?.takeIf { it.isNotBlank() }
+            ?.let(Person::Member)
+            ?: Person.Someone
+    }

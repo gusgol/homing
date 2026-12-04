@@ -340,7 +340,42 @@ service cloud.firestore {
             && request.resource.data.updatedAt == request.time;
         }
 
-        allow update: if isSearchMember(searchId) && (editsFacts() || retriesExtraction());
+        function changesStatus() {
+          return request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'statusUpdatedBy', 'statusUpdatedAt'])
+            && request.resource.data.status in ['new', 'interested', 'want_to_visit', 'visited', 'rejected']
+            && request.resource.data.statusUpdatedBy == request.auth.uid
+            && request.resource.data.statusUpdatedAt == request.time;
+        }
+
+        allow update: if isSearchMember(searchId) && (editsFacts() || retriesExtraction() || changesStatus());
+
+        match /ratings/{uid} {
+          allow read: if isSearchMember(searchId);
+          allow create, update: if isSearchMember(searchId) && uid == request.auth.uid
+            && exists(/databases/$(database)/documents/searches/$(searchId)/listings/$(listingId))
+            && request.resource.data.keys().hasAll(['uid', 'stars', 'updatedAt'])
+            && request.resource.data.keys().hasOnly(['uid', 'stars', 'updatedAt'])
+            && request.resource.data.uid == uid
+            && request.resource.data.stars is int
+            && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if isSearchMember(searchId) && uid == request.auth.uid;
+        }
+
+        match /comments/{commentId} {
+          allow read: if isSearchMember(searchId);
+          allow create: if isSearchMember(searchId)
+            && exists(/databases/$(database)/documents/searches/$(searchId)/listings/$(listingId))
+            && request.resource.data.keys().hasAll(['authorId', 'text', 'createdAt'])
+            && request.resource.data.keys().hasOnly(['authorId', 'text', 'createdAt'])
+            && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+            && request.resource.data.createdAt == request.time;
+          allow update: if false;
+          allow delete: if isSearchMember(searchId) && resource.data.authorId == request.auth.uid;
+        }
 
         // Whoever added the listing, or the Search owner, deletes it for everyone. The backend then
         // deletes its original image and child data (ADR 0007).
