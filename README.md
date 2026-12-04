@@ -27,6 +27,8 @@ Contributors and coding agents: read [AGENTS.md](./AGENTS.md) first. It is the c
 
 ## Local configuration
 
+Steps that need the owner's accounts, billing or keys (Blaze, Storage, Functions deploy, AI, Maps key, Apple team, stores) are listed in [docs/owner-setup.md](docs/owner-setup.md).
+
 These files are gitignored and must never be committed.
 
 1. **Android SDK path** (only if `ANDROID_HOME` is unset): `local.properties` with `sdk.dir=/path/to/Android/sdk`. Android Studio creates it.
