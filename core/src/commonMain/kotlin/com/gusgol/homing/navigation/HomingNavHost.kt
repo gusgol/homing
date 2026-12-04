@@ -27,6 +27,7 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.core.domain.auth.AuthUser
+import com.gusgol.homing.core.domain.listing.EvaluationRepository
 import com.gusgol.homing.core.domain.listing.ListingRepository
 import com.gusgol.homing.core.domain.search.InviteLink
 import com.gusgol.homing.core.domain.search.InviteToken
@@ -43,6 +44,7 @@ import com.gusgol.homing.feature.listings.CaptureScreen
 import com.gusgol.homing.feature.listings.CaptureViewModel
 import com.gusgol.homing.feature.listings.ListingDetailScreen
 import com.gusgol.homing.feature.listings.ListingDetailViewModel
+import com.gusgol.homing.feature.listings.ListingEvaluationViewModel
 import com.gusgol.homing.feature.listings.ListingReviewScreen
 import com.gusgol.homing.feature.listings.ListingReviewViewModel
 import com.gusgol.homing.feature.members.InviteMemberScreen
@@ -265,6 +267,7 @@ fun SignedInNavHost(
     searches: SearchRepository,
     memberships: MembershipRepository,
     listings: ListingRepository,
+    evaluations: EvaluationRepository,
     pendingInvites: PendingInvites,
     pendingShares: PendingShares,
     onSignOut: () -> Unit,
@@ -365,7 +368,18 @@ fun SignedInNavHost(
                                         key.listingId,
                                         user.uid,
                                         listings,
+                                        evaluations,
                                         searches,
+                                        memberships,
+                                    )
+                                },
+                            evaluationViewModel =
+                                viewModel {
+                                    ListingEvaluationViewModel(
+                                        key.searchId,
+                                        key.listingId,
+                                        user.uid,
+                                        evaluations,
                                         memberships,
                                     )
                                 },

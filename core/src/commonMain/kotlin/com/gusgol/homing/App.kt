@@ -12,6 +12,7 @@ import coil3.compose.setSingletonImageLoaderFactory
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.core.domain.auth.SessionState
+import com.gusgol.homing.core.domain.listing.EvaluationRepository
 import com.gusgol.homing.core.domain.listing.ListingRepository
 import com.gusgol.homing.core.domain.search.MembershipRepository
 import com.gusgol.homing.core.domain.search.SearchRepository
@@ -29,8 +30,10 @@ class AppDependencies(
     val session: AuthSession,
     val searches: SearchRepository,
     val memberships: MembershipRepository,
-    /** Invite links handed over by the platform (deep links). */
     val listings: ListingRepository,
+    /** Status, ratings and comments (issue #11). */
+    val evaluations: EvaluationRepository,
+    /** Invite links handed over by the platform (deep links). */
     val pendingInvites: PendingInvites = PendingInvites(),
     val pendingShares: PendingShares = PendingShares(),
 )
@@ -68,6 +71,7 @@ fun App(dependencies: AppDependencies) {
                         searches = dependencies.searches,
                         memberships = dependencies.memberships,
                         listings = dependencies.listings,
+                        evaluations = dependencies.evaluations,
                         pendingInvites = dependencies.pendingInvites,
                         pendingShares = dependencies.pendingShares,
                         onSignOut = signOut,

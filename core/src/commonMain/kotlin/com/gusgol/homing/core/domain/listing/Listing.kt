@@ -186,6 +186,10 @@ data class Listing(
     val updatedAt: Instant?,
     /** The member who last saved the facts; null until someone does. */
     val updatedBy: String? = null,
+    /** Shared by the Search (issue #11). */
+    val status: ListingStatus = ListingStatus.New,
+    val statusUpdatedBy: String? = null,
+    val statusUpdatedAt: Instant? = null,
 ) {
     /** An automatic value nobody has confirmed or corrected yet. */
     fun sourceOf(field: FactField): FactSource? = provenance[field]?.takeIf { field !in edited }

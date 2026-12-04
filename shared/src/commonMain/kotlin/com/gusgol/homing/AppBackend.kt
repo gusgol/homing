@@ -3,6 +3,7 @@ package com.gusgol.homing
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.data.firebase.FirebaseBackend
 import com.gusgol.homing.data.firebase.firebaseAuthRepository
+import com.gusgol.homing.data.firebase.firestoreEvaluationRepository
 import com.gusgol.homing.data.firebase.firestoreListingRepository
 import com.gusgol.homing.data.firebase.firestoreMembershipRepository
 import com.gusgol.homing.data.firebase.firestoreSearchRepository
@@ -33,6 +34,7 @@ object AppGraph {
             searches = firestoreSearchRepository(),
             memberships = firestoreMembershipRepository(),
             listings = firestoreListingRepository(),
+            evaluations = firestoreEvaluationRepository(),
         )
     }
 }

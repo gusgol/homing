@@ -32,6 +32,7 @@ import com.gusgol.homing.core.designsystem.theme.tabularNumbers
 import com.gusgol.homing.core.domain.listing.BrNumbers
 import com.gusgol.homing.core.domain.listing.ExtractionStatus
 import com.gusgol.homing.core.domain.listing.Listing
+import com.gusgol.homing.core.domain.listing.ListingStatus
 import com.gusgol.homing.core.domain.listing.SourceType
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.listing_bedrooms
@@ -41,6 +42,11 @@ import com.gusgol.homing.resources.listing_read_failed
 import com.gusgol.homing.resources.listing_reading
 import com.gusgol.homing.resources.listing_source_image
 import com.gusgol.homing.resources.listing_untitled
+import com.gusgol.homing.resources.status_interested
+import com.gusgol.homing.resources.status_new
+import com.gusgol.homing.resources.status_rejected
+import com.gusgol.homing.resources.status_visited
+import com.gusgol.homing.resources.status_want_visit
 import com.gusgol.homing.ui.components.displayablePhotoUrls
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -116,6 +122,19 @@ private fun Cover(listing: Listing) {
 private fun Details(listing: Listing) {
     val facts = listing.facts
     val colors = MaterialTheme.colorScheme
+    Text(
+        stringResource(
+            when (listing.status) {
+                ListingStatus.New -> Res.string.status_new
+                ListingStatus.Interested -> Res.string.status_interested
+                ListingStatus.WantToVisit -> Res.string.status_want_visit
+                ListingStatus.Visited -> Res.string.status_visited
+                ListingStatus.Rejected -> Res.string.status_rejected
+            },
+        ),
+        style = MaterialTheme.typography.labelMedium,
+        color = colors.primary,
+    )
     statusLabel(listing)?.let {
         Text(it, style = MaterialTheme.typography.labelMedium, color = colors.tertiary)
     }

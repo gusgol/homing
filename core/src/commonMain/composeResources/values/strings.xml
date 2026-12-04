@@ -346,4 +346,19 @@
         <item quantity="other">%1$d imóveis neste local</item>
     </plurals>
     <string name="map_close_preview">Fechar</string>
+    <string name="evaluation_status">Situação</string>
+    <string name="evaluation_rating">Sua avaliação</string>
+    <string name="evaluation_comments">Comentários</string>
+    <string name="evaluation_send">Enviar comentário</string>
+    <string name="evaluation_empty">Ainda não há comentários.</string>
+    <string name="evaluation_delete">Excluir comentário</string>
+    <string name="evaluation_retry">Não foi possível carregar. Tentar novamente</string>
+    <string name="evaluation_invalid">O comentário deve ter até 2.000 caracteres.</string>
+    <string name="evaluation_stars">%1$d de 5 estrelas</string>
+    <string name="evaluation_policy">Comentários não podem ser editados. Você pode excluir os seus.</string>
+    <string name="status_new">Novo</string>
+    <string name="status_interested">Interessado</string>
+    <string name="status_want_visit">Quero visitar</string>
+    <string name="status_visited">Visitado</string>
+    <string name="status_rejected">Descartado</string>
 </resources>
