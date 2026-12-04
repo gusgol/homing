@@ -47,7 +47,7 @@ These files are gitignored and must never be committed.
    firebase apps:sdkconfig IOS <ios-app-id> --project gusgol-homing-dev -o iosApp/Config/dev/GoogleService-Info.plist
    ```
 
-   The Xcode build fails with a clear message if the iOS file is missing. Prod (`androidApp/src/prod/`, `iosApp/Config/prod/`) is not set up yet.
+   The Xcode build fails with a clear message if the iOS file is missing. Prod (`androidApp/src/prod/`, `iosApp/Config/prod/`) is not set up yet; Android `prod` variants appear automatically once `androidApp/src/prod/google-services.json` exists.
 
 ## Build and run
 
@@ -100,6 +100,12 @@ All tests including the iOS simulator (macOS only):
 ./gradlew allTests
 ```
 
+Architecture rules (module dependencies; package import rules run as `:core` tests). Both are explained in AGENTS.md §4:
+
+```bash
+./gradlew checkModuleDependencies :core:testAndroidHostTest
+```
+
 Formatting and lint (ktlint via Spotless, Android Lint):
 
 ```bash
@@ -112,7 +118,7 @@ Auto-fix formatting:
 ./gradlew spotlessApply
 ```
 
-CI (`.github/workflows/ci.yml`) runs formatting, JVM common tests, Android Lint, and the Android dev build on every push to `main` and every pull request. It uses a placeholder Firebase config (`scripts/ci/write-placeholder-firebase-config.sh`), so it never talks to a real project.
+CI (`.github/workflows/ci.yml`) runs formatting, module dependency rules, JVM common tests (including architecture tests), Android Lint, and the Android dev build on every push to `main` and every pull request. It uses a placeholder Firebase config (`scripts/ci/write-placeholder-firebase-config.sh`), so it never talks to a real project.
 
 ## Localization
 

@@ -35,7 +35,10 @@ jobs:
       - name: Formatting (ktlint)
         run: ./gradlew spotlessCheck
 
-      - name: Common tests (JVM host)
+      - name: Module dependency rules
+        run: ./gradlew checkModuleDependencies
+
+      - name: Common tests (JVM host, includes architecture tests)
         run: ./gradlew :core:testAndroidHostTest :data:firebase:testAndroidHostTest
 
       - name: Android Lint

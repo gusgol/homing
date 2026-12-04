@@ -72,6 +72,15 @@ android {
     }
 }
 
+// Prod has no Firebase project yet (#14). Its variants exist only once src/prod/google-services.json does,
+// so `./gradlew check` and `assemble` keep working until then.
+val hasProdFirebaseConfig = file("src/prod/google-services.json").exists()
+androidComponents {
+    beforeVariants(selector().withFlavor("env" to "prod")) { variant ->
+        variant.enable = hasProdFirebaseConfig
+    }
+}
+
 dependencies {
     implementation(projects.shared)
     implementation(libs.androidx.activity.compose)

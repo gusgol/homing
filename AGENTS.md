@@ -70,17 +70,41 @@ Current Gradle modules (see [ADR 0001](docs/adr/0001-firebase-kmp-integration.md
 | `:data:firebase` | Firebase adapters (GitLive) implementing `core.domain` interfaces |
 | `firebase/` | Security Rules and indexes; Cloud Functions will live in a separate backend folder (TypeScript unless justified) |
 
-Add a module only when ownership, build time, or a dependency boundary justifies it (as with `:data:firebase`). Otherwise prefer packages inside an existing module. `:core` must never depend on a `:data:*` module.
+### Modularization rules
 
-**Dependency direction**
+These rules are enforced by the build. `./gradlew check` (and CI) runs `checkModuleDependencies` for module dependencies, and `:core`'s `ArchitectureTest` for package imports. Do not weaken either check to make a change pass; if a rule blocks a legitimate design, stop and ask, then update this section and the check together.
 
-- feature → domain
-- data → domain (implements its interfaces)
-- domain → Kotlin stdlib / kotlinx only
-- app composition root wires interfaces to implementations
-- backend is never imported by client code
+**Module kinds and allowed dependencies** (paths decide the kind):
 
-Provider SDK types (Firestore snapshots, `FirebaseUser`, provider exceptions, AI SDK types) must not appear in domain or feature APIs. Map them at the data boundary.
+| Kind | Paths | May depend on |
+|---|---|---|
+| App shell | `:androidApp` (and the Xcode project) | `:shared` only |
+| Composition root | `:shared` | `:core*`, `:feature:*`, `:data:*` |
+| Core | `:core`, `:core:*` | other `:core*` only |
+| Feature | `:feature:*` | `:core*` only — never another feature, never `:data:*` |
+| Data | `:data:*` | `:core*` only — never a feature or another data module |
+
+- Every module must fit one kind. A module path that fits none fails the build until this table and the check are updated.
+- Provider SDKs live in exactly one data module each: `dev.gitlive:*` and `com.google.firebase:*` only in `:data:firebase`. The Gradle check enforces this too.
+- Use `implementation` by default. Use `api` only when the module's public signatures expose the dependency's types (e.g. `:core` exposes Compose and coroutines). `:shared` uses `api` for `:core` and `:data:*` because it is the composition root that app shells and their tests consume; no other module may re-export a data module.
+- Naming: `:core:<concern>` (e.g. `:core:domain`, `:core:designsystem`, `:core:navigation`), `:feature:<feature>` (e.g. `:feature:searches`), `:data:<provider>` (e.g. `:data:firebase`). Kotlin packages mirror the path: `com.gusgol.homing.core.domain`, `com.gusgol.homing.feature.searches`, `com.gusgol.homing.data.firebase`.
+
+**Package rules inside a module** (until code is split into modules, packages carry the same boundaries):
+
+- `core.domain` imports only Kotlin stdlib, kotlinx, and other `core.domain` code: no Compose, AndroidX, Android, iOS (`platform.*`), provider SDKs, or other Homing packages.
+- `core.designsystem` must not import `feature.*` or `navigation`.
+- `feature.<x>` must not import any other `feature.<y>`. Cross-feature navigation goes through keys in `navigation`, never by importing another feature's screens or state.
+- Nothing in `:core` imports `com.gusgol.homing.data.*` or a provider SDK.
+
+**When to extract a module**
+
+- Start as a package. Extract when there is a concrete reason: a dependency boundary the package rules can't express (as with `:data:firebase`, whose iOS link requirements would break `:core` tests), measurable build-time gains, or a feature large enough (several screens plus its own state and data access) that isolating it helps review.
+- When features become modules, navigation keys move to `:core:navigation` (features depend on it) and the `entryProvider` that maps keys to screens stays in the composition root, so features never depend on each other.
+- Never create empty or placeholder modules. Each extraction is its own PR that keeps behavior unchanged and updates this table if needed.
+
+**Dependency direction** (summary): feature → domain; data → domain (implements its interfaces); domain → Kotlin stdlib/kotlinx only; the composition root wires interfaces to implementations; backend code is never imported by the client.
+
+Provider SDK types (Firestore snapshots, `FirebaseUser`, provider exceptions, AI SDK types) must not appear in domain or feature APIs. Map them at the data boundary and keep SDK-typed classes `internal`.
 
 ## 5. Firebase and backend boundaries
 
