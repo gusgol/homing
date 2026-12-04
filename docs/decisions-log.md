@@ -24,3 +24,21 @@ Foundational decisions also get an ADR in `docs/adr/`; this log links to them.
 | Email | Created for |
 |---|---|
 | homing-e2e-20261204000607@example.com | #3 real-project smoke test |
+
+## 04 — Create and manage Searches (#4)
+
+Data model and rules: [ADR 0003](adr/0003-search-data-model-and-membership.md).
+
+- **Navigation:** the bottom bar has *Buscas* and *Perfil*. The design's *Mapa* tab waits for the map
+  issue (#10) so it never shows an empty tab. *Perfil* holds sign-out (the temporary home screen is gone).
+- **Editing:** any member can edit the name and description; owner-only edits weren't asked for and the
+  Search is a shared workspace. Revisit if roles get more meaning in #5.
+- **Deleting a Search:** not in this slice. It needs a backend cascade, which belongs to #13.
+- **Search card cover:** a tonal placeholder with a house icon until listings (and their photos) exist.
+  Listing counts and status chips from the B1 design join the card in later issues.
+- **Create/edit form:** a full screen in the same style as the sign-in forms (no Stitch screen exists for
+  it), not a bottom sheet.
+- **Offline writes:** reported as done after 8 s without a server acknowledgement; the local cache already
+  shows them and they sync later (see ADR 0003).
+- **Privacy fix found in testing:** the Firestore local cache is cleared on sign-out, so a second account on
+  the same device can't see the first account's cached Searches.

@@ -31,6 +31,10 @@ import com.gusgol.homing.resources.welcome_body
 import com.gusgol.homing.resources.welcome_get_started
 import com.gusgol.homing.resources.welcome_have_account
 import com.gusgol.homing.resources.welcome_title
+import com.gusgol.homing.ui.components.HomingWordmark
+import com.gusgol.homing.ui.components.MessageBanner
+import com.gusgol.homing.ui.components.PrimaryActionButton
+import com.gusgol.homing.ui.components.SecondaryActionButton
 import org.jetbrains.compose.resources.stringResource
 
 private val FormMaxWidth = 480.dp

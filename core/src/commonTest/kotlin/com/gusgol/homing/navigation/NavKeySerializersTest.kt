@@ -13,7 +13,11 @@ class NavKeySerializersTest {
                 SignInDestination,
                 SignUpDestination,
                 ResetPasswordDestination("ana@example.test"),
-                HomeDestination,
+                SearchesDestination,
+                ProfileDestination,
+                SearchDestination("s1"),
+                SearchEditorDestination(),
+                SearchEditorDestination("s1"),
             )
 
         destinations.forEach { key ->

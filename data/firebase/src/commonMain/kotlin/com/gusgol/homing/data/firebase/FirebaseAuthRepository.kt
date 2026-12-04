@@ -78,6 +78,14 @@ internal class FirebaseAuthRepository(
 
     override suspend fun signOut() {
         auth.signOut()
+        // Best effort: a failure here must not keep the user signed in.
+        try {
+            FirebaseBackend.clearLocalData()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The cache is also unreadable by the next account through the server; nothing else to do.
+        }
     }
 
     private inline fun authCall(block: () -> AuthUser?): AuthResult =

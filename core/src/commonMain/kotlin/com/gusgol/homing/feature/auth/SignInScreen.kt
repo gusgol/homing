@@ -21,6 +21,11 @@ import com.gusgol.homing.resources.sign_in_forgot_password
 import com.gusgol.homing.resources.sign_in_no_account
 import com.gusgol.homing.resources.sign_in_submit
 import com.gusgol.homing.resources.sign_in_title
+import com.gusgol.homing.ui.components.FormScaffold
+import com.gusgol.homing.ui.components.HomingTextField
+import com.gusgol.homing.ui.components.MessageBanner
+import com.gusgol.homing.ui.components.PasswordToggle
+import com.gusgol.homing.ui.components.PrimaryActionButton
 import org.jetbrains.compose.resources.stringResource
 
 /** Stitch A2. Google sign-in is not offered yet (no working end-to-end flow; see issue #3 PR notes). */
@@ -33,7 +38,7 @@ fun SignInScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    AuthFormScaffold(
+    FormScaffold(
         title = stringResource(Res.string.sign_in_title),
         body = stringResource(Res.string.sign_in_body),
         onBack = onBack,
@@ -46,7 +51,7 @@ fun SignInScreen(
         },
         modifier = modifier,
     ) {
-        AuthTextField(
+        HomingTextField(
             state = viewModel.email,
             onEdited = viewModel::onEmailEdited,
             label = stringResource(Res.string.auth_email_label),
@@ -58,7 +63,7 @@ fun SignInScreen(
             imeAction = ImeAction.Next,
             enabled = !state.submitting,
         )
-        AuthTextField(
+        HomingTextField(
             state = viewModel.password,
             onEdited = viewModel::onPasswordEdited,
             label = stringResource(Res.string.auth_password_label),

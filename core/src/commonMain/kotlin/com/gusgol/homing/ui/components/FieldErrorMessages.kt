@@ -1,0 +1,19 @@
+package com.gusgol.homing.ui.components
+
+import com.gusgol.homing.core.domain.FieldError
+import com.gusgol.homing.resources.Res
+import com.gusgol.homing.resources.field_error_invalid_email
+import com.gusgol.homing.resources.field_error_password_too_short
+import com.gusgol.homing.resources.field_error_passwords_do_not_match
+import com.gusgol.homing.resources.field_error_required
+import com.gusgol.homing.resources.field_error_too_long
+import org.jetbrains.compose.resources.StringResource
+
+internal fun FieldError.stringRes(): StringResource =
+    when (this) {
+        FieldError.Required -> Res.string.field_error_required
+        FieldError.InvalidEmail -> Res.string.field_error_invalid_email
+        FieldError.PasswordTooShort -> Res.string.field_error_password_too_short
+        FieldError.PasswordsDoNotMatch -> Res.string.field_error_passwords_do_not_match
+        FieldError.TooLong -> Res.string.field_error_too_long
+    }

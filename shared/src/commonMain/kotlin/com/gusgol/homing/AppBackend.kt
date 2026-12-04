@@ -3,6 +3,7 @@ package com.gusgol.homing
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.data.firebase.FirebaseBackend
 import com.gusgol.homing.data.firebase.firebaseAuthRepository
+import com.gusgol.homing.data.firebase.firestoreSearchRepository
 import com.gusgol.homing.data.firebase.firestoreUserProfileRepository
 import kotlinx.coroutines.MainScope
 
@@ -19,11 +20,15 @@ fun initializeBackend(firebaseEmulatorHost: String?) {
 
 /** App-lifetime objects. Created on first use, which must come after [initializeBackend]. */
 object AppGraph {
-    val authSession: AuthSession by lazy {
-        AuthSession(
-            auth = firebaseAuthRepository(),
-            profiles = firestoreUserProfileRepository(),
-            scope = MainScope(),
+    val dependencies: AppDependencies by lazy {
+        AppDependencies(
+            session =
+                AuthSession(
+                    auth = firebaseAuthRepository(),
+                    profiles = firestoreUserProfileRepository(),
+                    scope = MainScope(),
+                ),
+            searches = firestoreSearchRepository(),
         )
     }
 }

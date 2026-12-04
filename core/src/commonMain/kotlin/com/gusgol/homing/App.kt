@@ -11,18 +11,26 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.core.domain.auth.SessionState
+import com.gusgol.homing.core.domain.search.SearchRepository
 import com.gusgol.homing.feature.auth.ProfileSetupFailedScreen
 import com.gusgol.homing.feature.auth.SessionLoadingScreen
 import com.gusgol.homing.navigation.SignedInNavHost
 import com.gusgol.homing.navigation.SignedOutNavHost
 import kotlinx.coroutines.launch
 
+/** What the UI needs from the backend; built by the composition root (:shared). */
+class AppDependencies(
+    val session: AuthSession,
+    val searches: SearchRepository,
+)
+
 /**
  * Root UI. What is shown is derived only from [AuthSession.state]: signed-in screens exist only while a
  * session does, and losing the session (sign-out, revocation) replaces them immediately.
  */
 @Composable
-fun App(session: AuthSession) {
+fun App(dependencies: AppDependencies) {
+    val session = dependencies.session
     HomingTheme {
         val state by session.state.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
@@ -43,7 +51,7 @@ fun App(session: AuthSession) {
                 }
 
                 is SessionState.SignedIn -> {
-                    SignedInNavHost(onSignOut = signOut)
+                    SignedInNavHost(user = current.user, searches = dependencies.searches, onSignOut = signOut)
                 }
 
                 is SessionState.ProfileSetupFailed -> {

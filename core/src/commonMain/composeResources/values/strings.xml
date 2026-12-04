@@ -2,9 +2,6 @@
 <!-- Default locale: Brazilian Portuguese (pt-BR). Voice and terminology: docs/design/design-system.md. -->
 <resources>
     <string name="app_name">Homing</string>
-    <string name="home_empty_title">Nenhuma busca ainda</string>
-    <string name="home_empty_body">Crie uma busca para começar a reunir imóveis com quem mora com você.</string>
-    <string name="home_sign_out">Sair</string>
 
     <!-- Session -->
     <string name="session_loading">Carregando sua conta</string>
@@ -20,7 +17,7 @@
     <string name="welcome_have_account">Já tenho uma conta</string>
 
     <!-- Shared auth -->
-    <string name="auth_back">Voltar</string>
+    <string name="common_back">Voltar</string>
     <string name="auth_email_label">E-mail</string>
     <string name="auth_email_placeholder">seu@email.com.br</string>
     <string name="auth_password_label">Senha</string>
@@ -70,4 +67,59 @@
     <string name="auth_error_too_many_requests">Muitas tentativas. Aguarde alguns minutos e tente de novo.</string>
     <string name="auth_error_network">Sem conexão. Verifique sua internet e tente de novo.</string>
     <string name="auth_error_unknown">Algo deu errado. Tente de novo em instantes.</string>
+    <string name="common_retry">Tentar de novo</string>
+    <string name="data_error_offline">Sem conexão. Verifique sua internet e tente de novo.</string>
+    <string name="data_error_permission">Você não tem acesso a isso.</string>
+    <string name="data_error_not_found">Não encontramos o que você procurava.</string>
+    <string name="data_error_unknown">Algo deu errado. Tente de novo.</string>
+    <string name="updated_just_now">Atualizada agora</string>
+    <plurals name="updated_minutes_ago">
+        <item quantity="one">Atualizada há %1$d minuto</item>
+        <item quantity="other">Atualizada há %1$d minutos</item>
+    </plurals>
+    <plurals name="updated_hours_ago">
+        <item quantity="one">Atualizada há %1$d hora</item>
+        <item quantity="other">Atualizada há %1$d horas</item>
+    </plurals>
+    <plurals name="updated_days_ago">
+        <item quantity="one">Atualizada há %1$d dia</item>
+        <item quantity="other">Atualizada há %1$d dias</item>
+    </plurals>
+    <plurals name="participants_count">
+        <item quantity="one">%1$d participante</item>
+        <item quantity="other">%1$d participantes</item>
+    </plurals>
+    <string name="nav_searches">Buscas</string>
+    <string name="nav_profile">Perfil</string>
+    <string name="searches_greeting_morning">Bom dia, %1$s</string>
+    <string name="searches_greeting_afternoon">Boa tarde, %1$s</string>
+    <string name="searches_greeting_evening">Boa noite, %1$s</string>
+    <string name="searches_greeting_morning_plain">Bom dia</string>
+    <string name="searches_greeting_afternoon_plain">Boa tarde</string>
+    <string name="searches_greeting_evening_plain">Boa noite</string>
+    <string name="searches_title">Suas buscas</string>
+    <string name="searches_subtitle">Espaços compartilhados para organizar seus imóveis.</string>
+    <string name="searches_create">Criar nova busca</string>
+    <string name="searches_empty_title">Comece sua primeira busca</string>
+    <string name="searches_empty_body">Uma busca reúne os imóveis de uma mudança, como “Nosso próximo apartamento”, e as pessoas que decidem com você.</string>
+    <string name="searches_error_title">Não foi possível carregar suas buscas</string>
+    <string name="search_more_options">Mais opções</string>
+    <string name="search_edit">Editar busca</string>
+    <string name="search_empty_title">Nenhum imóvel ainda</string>
+    <string name="search_empty_body">Os imóveis que você salvar nesta busca aparecem aqui, para todos os participantes.</string>
+    <string name="search_error_title">Não foi possível abrir esta busca</string>
+    <string name="search_missing_title">Esta busca não está mais disponível</string>
+    <string name="search_missing_body">Ela pode ter sido excluída ou não estar mais compartilhada com você.</string>
+    <string name="search_editor_new_title">Nova busca</string>
+    <string name="search_editor_new_body">Dê um nome para esta busca. Depois você poderá convidar quem procura com você.</string>
+    <string name="search_editor_edit_title">Editar busca</string>
+    <string name="search_editor_edit_body">Atualize o nome e a descrição. Todos os participantes veem a mudança.</string>
+    <string name="search_editor_name_label">Nome da busca</string>
+    <string name="search_editor_name_placeholder">Ex.: Nosso próximo apartamento</string>
+    <string name="search_editor_description_label">Descrição (opcional)</string>
+    <string name="search_editor_description_placeholder">Ex.: 2 dormitórios perto do trabalho</string>
+    <string name="search_editor_create">Criar busca</string>
+    <string name="search_editor_save">Salvar alterações</string>
+    <string name="profile_title">Perfil</string>
+    <string name="profile_sign_out">Sair da conta</string>
 </resources>

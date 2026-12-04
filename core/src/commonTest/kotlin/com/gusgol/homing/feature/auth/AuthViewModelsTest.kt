@@ -1,12 +1,12 @@
 package com.gusgol.homing.feature.auth
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import com.gusgol.homing.core.domain.FieldError
 import com.gusgol.homing.core.domain.auth.AuthError
 import com.gusgol.homing.core.domain.auth.AuthResult
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.core.domain.auth.FakeAuthRepository
 import com.gusgol.homing.core.domain.auth.FakeUserProfileRepository
-import com.gusgol.homing.core.domain.auth.FieldError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

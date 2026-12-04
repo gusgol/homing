@@ -43,6 +43,77 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Searches (issue #4). A Search is the collaboration boundary: membership (memberIds, mirrored by
+    // members/{uid} with the role) grants access to the Search and everything inside it.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function searchPath(searchId) {
+      return /databases/$(database)/documents/searches/$(searchId);
+    }
+
+    function isSearchMember(searchId) {
+      return isSignedIn() && request.auth.uid in get(searchPath(searchId)).data.memberIds;
+    }
+
+    match /searches/{searchId} {
+      function validSearchText(data) {
+        return data.name is string
+          && data.name.size() >= 1
+          && data.name.size() <= 80
+          && nullOrStringUpTo(data.description, 500);
+      }
+
+      function searchKeys() {
+        return ['name', 'description', 'ownerId', 'memberIds', 'createdAt', 'updatedAt'];
+      }
+
+      // Members read their Searches; list queries must filter on memberIds array-contains the caller.
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberIds;
+
+      // Created in one batch with the owner's members/{uid} document, so a Search never exists without
+      // its owner as a member.
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasAll(searchKeys())
+        && request.resource.data.keys().hasOnly(searchKeys())
+        && validSearchText(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/searches/$(searchId)/members/$(request.auth.uid)).data.role == 'owner';
+
+      // Any member may rename the Search or change its description. Owner, members, and createdAt are
+      // changed only by membership operations (issue #5) or not at all.
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.memberIds
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'updatedAt'])
+        && validSearchText(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+
+      // Deleting a Search must cascade to listings, comments, and images on the backend (issue #13).
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow read: if isSearchMember(searchId);
+
+        // Only the owner's own membership, written in the same batch that creates the Search.
+        allow create: if isSignedIn()
+          && memberId == request.auth.uid
+          && !exists(searchPath(searchId))
+          && getAfter(searchPath(searchId)).data.ownerId == request.auth.uid
+          && request.resource.data.keys().hasAll(['uid', 'role', 'displayName', 'joinedAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'role', 'displayName', 'joinedAt'])
+          && request.resource.data.uid == memberId
+          && request.resource.data.role == 'owner'
+          && nullOrStringUpTo(request.resource.data.displayName, 100)
+          && request.resource.data.joinedAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
     // Connectivity probe used by FirebaseBackendHealthCheck: each signed-in user may
     // read/write only their own document, containing only a string `nonce`.
     match /_health/{uid} {

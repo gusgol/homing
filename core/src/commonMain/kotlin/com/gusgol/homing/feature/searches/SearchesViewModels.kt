@@ -1,0 +1,135 @@
+package com.gusgol.homing.feature.searches
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.gusgol.homing.core.domain.DataError
+import com.gusgol.homing.core.domain.DataException
+import com.gusgol.homing.core.domain.FieldError
+import com.gusgol.homing.core.domain.Outcome
+import com.gusgol.homing.core.domain.auth.AuthUser
+import com.gusgol.homing.core.domain.search.Search
+import com.gusgol.homing.core.domain.search.SearchRepository
+import com.gusgol.homing.core.domain.search.SearchValidation
+import com.gusgol.homing.ui.LoadState
+import com.gusgol.homing.ui.retryableState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** B1 "Suas buscas": the Searches the signed-in user belongs to. */
+class SearchesViewModel(
+    val user: AuthUser,
+    repository: SearchRepository,
+) : ViewModel() {
+    private val retries = MutableStateFlow(0)
+    val state: StateFlow<LoadState<List<Search>>> = retryableState(retries) { repository.searchesFor(user.uid) }
+
+    fun retry() = retries.update { it + 1 }
+}
+
+/** A Search workspace. Missing (deleted, or access removed) is shown as its own state. */
+class SearchWorkspaceViewModel(
+    searchId: String,
+    repository: SearchRepository,
+) : ViewModel() {
+    private val retries = MutableStateFlow(0)
+    val state: StateFlow<LoadState<Search?>> = retryableState(retries) { repository.search(searchId) }
+
+    fun retry() = retries.update { it + 1 }
+}
+
+data class SearchEditorUiState(
+    val isNew: Boolean,
+    /** Editing waits for the stored values before showing the form. */
+    val loading: Boolean,
+    val nameError: FieldError? = null,
+    val descriptionError: FieldError? = null,
+    val submitting: Boolean = false,
+    val error: DataError? = null,
+    /** Set once saved: the new Search id when creating, the same id when editing. */
+    val savedSearchId: String? = null,
+    /** The Search to edit no longer exists or is no longer shared with the user. */
+    val missing: Boolean = false,
+)
+
+/** Create a Search (searchId == null) or edit its name and description. */
+class SearchEditorViewModel(
+    private val user: AuthUser,
+    private val repository: SearchRepository,
+    private val searchId: String?,
+) : ViewModel() {
+    val name = TextFieldState()
+    val description = TextFieldState()
+    private val mutableState =
+        MutableStateFlow(SearchEditorUiState(isNew = searchId == null, loading = searchId != null))
+    val state: StateFlow<SearchEditorUiState> = mutableState.asStateFlow()
+
+    init {
+        if (searchId != null) load(searchId)
+    }
+
+    private fun load(id: String) {
+        viewModelScope.launch {
+            try {
+                val search = repository.search(id).first()
+                if (search == null) {
+                    mutableState.update { it.copy(loading = false, missing = true) }
+                } else {
+                    name.setTextAndPlaceCursorAtEnd(search.name)
+                    description.setTextAndPlaceCursorAtEnd(search.description.orEmpty())
+                    mutableState.update { it.copy(loading = false) }
+                }
+            } catch (e: DataException) {
+                mutableState.update { it.copy(loading = false, error = e.error) }
+            }
+        }
+    }
+
+    fun onNameEdited() = mutableState.update { it.copy(nameError = null, error = null) }
+
+    fun onDescriptionEdited() = mutableState.update { it.copy(descriptionError = null, error = null) }
+
+    fun submit() {
+        val current = mutableState.value
+        if (current.submitting || current.loading || current.savedSearchId != null) return
+        val nameText = name.text.toString()
+        val descriptionText = description.text.toString()
+        val nameError = SearchValidation.name(nameText)
+        val descriptionError = SearchValidation.description(descriptionText)
+        if (nameError != null || descriptionError != null) {
+            mutableState.update { it.copy(nameError = nameError, descriptionError = descriptionError) }
+            return
+        }
+        val draft = SearchValidation.draft(nameText, descriptionText)
+        mutableState.update { it.copy(submitting = true, error = null) }
+        viewModelScope.launch {
+            val outcome =
+                if (searchId == null) {
+                    repository.create(user, draft)
+                } else {
+                    when (val updated = repository.update(searchId, draft)) {
+                        is Outcome.Success -> Outcome.Success(searchId)
+                        is Outcome.Failure -> updated
+                    }
+                }
+            mutableState.update {
+                when (outcome) {
+                    is Outcome.Success -> it.copy(submitting = false, savedSearchId = outcome.value)
+                    is Outcome.Failure -> it.copy(submitting = false, error = outcome.error)
+                }
+            }
+        }
+    }
+}

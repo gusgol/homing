@@ -1,5 +1,6 @@
 package com.gusgol.homing.core.domain.auth
 
+import com.gusgol.homing.core.domain.FieldError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

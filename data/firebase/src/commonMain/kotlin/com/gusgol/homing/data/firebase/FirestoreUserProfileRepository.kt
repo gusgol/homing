@@ -4,23 +4,26 @@ import com.gusgol.homing.core.domain.auth.AuthUser
 import com.gusgol.homing.core.domain.auth.ProfileBootstrapResult
 import com.gusgol.homing.core.domain.auth.ProfileError
 import com.gusgol.homing.core.domain.auth.UserProfileRepository
-import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.firestore.BaseTimestamp
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.FirebaseFirestoreException
 import dev.gitlive.firebase.firestore.FirestoreExceptionCode
 import dev.gitlive.firebase.firestore.Timestamp
 import dev.gitlive.firebase.firestore.code
-import dev.gitlive.firebase.firestore.firestore
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
 /** `users/{uid}` profile store. Shape and rules: firebase/firestore.rules. */
-fun firestoreUserProfileRepository(): UserProfileRepository = FirestoreUserProfileRepository(Firebase.firestore)
+fun firestoreUserProfileRepository(): UserProfileRepository =
+    FirestoreUserProfileRepository {
+        FirebaseBackend.firestore
+    }
 
 internal class FirestoreUserProfileRepository(
-    private val firestore: FirebaseFirestore,
+    private val firestoreProvider: () -> FirebaseFirestore,
 ) : UserProfileRepository {
+    private val firestore get() = firestoreProvider()
+
     override suspend fun ensureProfile(user: AuthUser): ProfileBootstrapResult =
         try {
             val document = firestore.collection(USERS).document(user.uid)

@@ -17,6 +17,10 @@ import com.gusgol.homing.resources.reset_sent
 import com.gusgol.homing.resources.reset_submit
 import com.gusgol.homing.resources.reset_title
 import com.gusgol.homing.resources.sign_up_sign_in
+import com.gusgol.homing.ui.components.FormScaffold
+import com.gusgol.homing.ui.components.HomingTextField
+import com.gusgol.homing.ui.components.MessageBanner
+import com.gusgol.homing.ui.components.PrimaryActionButton
 import org.jetbrains.compose.resources.stringResource
 
 /** Stitch A4. */
@@ -28,7 +32,7 @@ fun ResetPasswordScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    AuthFormScaffold(
+    FormScaffold(
         title = stringResource(Res.string.reset_title),
         body = stringResource(Res.string.reset_body),
         onBack = onBack,
@@ -41,7 +45,7 @@ fun ResetPasswordScreen(
         },
         modifier = modifier,
     ) {
-        AuthTextField(
+        HomingTextField(
             state = viewModel.email,
             onEdited = viewModel::onEmailEdited,
             label = stringResource(Res.string.auth_email_label),

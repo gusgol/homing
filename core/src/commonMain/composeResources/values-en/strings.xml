@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Homing</string>
-    <string name="home_empty_title">No searches yet</string>
-    <string name="home_empty_body">Create a search to start collecting homes with the people you live with.</string>
-    <string name="home_sign_out">Sign out</string>
 
     <string name="session_loading">Loading your account</string>
     <string name="session_expired">Your session has expired. Sign in again to continue.</string>
@@ -16,7 +13,7 @@
     <string name="welcome_get_started">Get started</string>
     <string name="welcome_have_account">I already have an account</string>
 
-    <string name="auth_back">Back</string>
+    <string name="common_back">Back</string>
     <string name="auth_email_label">Email</string>
     <string name="auth_email_placeholder">you@email.com</string>
     <string name="auth_password_label">Password</string>
@@ -61,4 +58,59 @@
     <string name="auth_error_too_many_requests">Too many attempts. Wait a few minutes and try again.</string>
     <string name="auth_error_network">No connection. Check your internet and try again.</string>
     <string name="auth_error_unknown">Something went wrong. Try again in a moment.</string>
+    <string name="common_retry">Try again</string>
+    <string name="data_error_offline">No connection. Check your internet and try again.</string>
+    <string name="data_error_permission">You don’t have access to this.</string>
+    <string name="data_error_not_found">We couldn’t find what you were looking for.</string>
+    <string name="data_error_unknown">Something went wrong. Try again.</string>
+    <string name="updated_just_now">Updated just now</string>
+    <plurals name="updated_minutes_ago">
+        <item quantity="one">Updated %1$d minute ago</item>
+        <item quantity="other">Updated %1$d minutes ago</item>
+    </plurals>
+    <plurals name="updated_hours_ago">
+        <item quantity="one">Updated %1$d hour ago</item>
+        <item quantity="other">Updated %1$d hours ago</item>
+    </plurals>
+    <plurals name="updated_days_ago">
+        <item quantity="one">Updated %1$d day ago</item>
+        <item quantity="other">Updated %1$d days ago</item>
+    </plurals>
+    <plurals name="participants_count">
+        <item quantity="one">%1$d participant</item>
+        <item quantity="other">%1$d participants</item>
+    </plurals>
+    <string name="nav_searches">Searches</string>
+    <string name="nav_profile">Profile</string>
+    <string name="searches_greeting_morning">Good morning, %1$s</string>
+    <string name="searches_greeting_afternoon">Good afternoon, %1$s</string>
+    <string name="searches_greeting_evening">Good evening, %1$s</string>
+    <string name="searches_greeting_morning_plain">Good morning</string>
+    <string name="searches_greeting_afternoon_plain">Good afternoon</string>
+    <string name="searches_greeting_evening_plain">Good evening</string>
+    <string name="searches_title">Your searches</string>
+    <string name="searches_subtitle">Shared spaces to organize the homes you’re considering.</string>
+    <string name="searches_create">Create new search</string>
+    <string name="searches_empty_title">Start your first search</string>
+    <string name="searches_empty_body">A search brings together the homes for one move, like “Our next apartment”, and the people deciding with you.</string>
+    <string name="searches_error_title">We couldn’t load your searches</string>
+    <string name="search_more_options">More options</string>
+    <string name="search_edit">Edit search</string>
+    <string name="search_empty_title">No homes yet</string>
+    <string name="search_empty_body">Homes you save to this search appear here, for everyone in it.</string>
+    <string name="search_error_title">We couldn’t open this search</string>
+    <string name="search_missing_title">This search is no longer available</string>
+    <string name="search_missing_body">It may have been deleted or is no longer shared with you.</string>
+    <string name="search_editor_new_title">New search</string>
+    <string name="search_editor_new_body">Give this search a name. You can invite the people searching with you later.</string>
+    <string name="search_editor_edit_title">Edit search</string>
+    <string name="search_editor_edit_body">Update the name and description. Everyone in the search sees the change.</string>
+    <string name="search_editor_name_label">Search name</string>
+    <string name="search_editor_name_placeholder">e.g. Our next apartment</string>
+    <string name="search_editor_description_label">Description (optional)</string>
+    <string name="search_editor_description_placeholder">e.g. 2 bedrooms near work</string>
+    <string name="search_editor_create">Create search</string>
+    <string name="search_editor_save">Save changes</string>
+    <string name="profile_title">Profile</string>
+    <string name="profile_sign_out">Sign out</string>
 </resources>

@@ -1,14 +1,8 @@
 package com.gusgol.homing.core.domain.auth
 
-/** Client-side form checks. The provider still validates; these only give faster, clearer feedback. */
-enum class FieldError {
-    Required,
-    InvalidEmail,
-    PasswordTooShort,
-    PasswordsDoNotMatch,
-    TooLong,
-}
+import com.gusgol.homing.core.domain.FieldError
 
+/** Client-side form checks. The provider still validates; these only give faster, clearer feedback. */
 object CredentialValidation {
     const val MIN_PASSWORD_LENGTH = 8
     const val MAX_DISPLAY_NAME_LENGTH = 100

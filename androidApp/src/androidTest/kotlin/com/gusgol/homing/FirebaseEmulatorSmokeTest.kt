@@ -1,17 +1,22 @@
 package com.gusgol.homing
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gusgol.homing.core.domain.Outcome
 import com.gusgol.homing.core.domain.auth.AuthError
 import com.gusgol.homing.core.domain.auth.AuthResult
 import com.gusgol.homing.core.domain.auth.ProfileBootstrapResult
 import com.gusgol.homing.core.domain.auth.SessionValidity
 import com.gusgol.homing.core.domain.backend.BackendHealth
+import com.gusgol.homing.core.domain.search.SearchDraft
 import com.gusgol.homing.data.firebase.FirebaseBackend
 import com.gusgol.homing.data.firebase.firebaseAuthRepository
 import com.gusgol.homing.data.firebase.firebaseBackendHealthCheck
+import com.gusgol.homing.data.firebase.firestoreSearchRepository
 import com.gusgol.homing.data.firebase.firestoreUserProfileRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +34,7 @@ import kotlin.time.Duration.Companion.seconds
 class FirebaseEmulatorSmokeTest {
     private val auth by lazy { firebaseAuthRepository() }
     private val profiles by lazy { firestoreUserProfileRepository() }
+    private val searches by lazy { firestoreSearchRepository() }
 
     @Before
     fun useEmulators() {
@@ -64,4 +70,38 @@ class FirebaseEmulatorSmokeTest {
             assertEquals(null, auth.sendPasswordReset(email))
             auth.signOut()
         }
+
+    @Test
+    fun searchesAreCreatedListedEditedAndIsolatedBetweenUsers() =
+        // Real time: the adapter's write-acknowledgement timeout must not be skipped by virtual time.
+        runTest(timeout = 60.seconds) { withContext(Dispatchers.Default) { searchScenario() } }
+
+    private suspend fun searchScenario() {
+        auth.signOut()
+        val password = "password-123"
+        val ana =
+            assertIs<AuthResult.Success>(
+                auth.signUp("Ana", "ana-${Random.nextInt(0, Int.MAX_VALUE)}@example.test", password),
+            ).user
+
+        // Batch: Search plus the owner's membership, accepted only together by the rules.
+        val id = assertIs<Outcome.Success<String>>(searches.create(ana, SearchDraft("Next apartment", null))).value
+        val listed = searches.searchesFor(ana.uid).first { list -> list.any { it.id == id } }
+        assertEquals(listOf(ana.uid), listed.single { it.id == id }.memberIds)
+
+        assertEquals(Outcome.Success(Unit), searches.update(id, SearchDraft("Our next home", "Porto Alegre")))
+        val edited = searches.search(id).first { it?.name == "Our next home" }
+        assertEquals("Porto Alegre", edited?.description)
+
+        // Another user neither lists nor reads it.
+        auth.signOut()
+        val bruno =
+            assertIs<AuthResult.Success>(
+                auth.signUp("Bruno", "bruno-${Random.nextInt(0, Int.MAX_VALUE)}@example.test", password),
+            ).user
+        assertEquals(emptyList(), searches.searchesFor(bruno.uid).first())
+        assertNull(searches.search(id).first())
+        assertIs<Outcome.Failure>(searches.update(id, SearchDraft("Mine now", null)))
+        auth.signOut()
+    }
 }

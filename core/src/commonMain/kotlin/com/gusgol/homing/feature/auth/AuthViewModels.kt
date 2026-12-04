@@ -3,11 +3,11 @@ package com.gusgol.homing.feature.auth
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gusgol.homing.core.domain.FieldError
 import com.gusgol.homing.core.domain.auth.AuthError
 import com.gusgol.homing.core.domain.auth.AuthResult
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.core.domain.auth.CredentialValidation
-import com.gusgol.homing.core.domain.auth.FieldError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
