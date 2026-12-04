@@ -44,6 +44,13 @@ class SearchesViewModel(
     fun retry() = retries.update { it + 1 }
 }
 
+enum class WorkspaceMode { List, Map }
+
+data class WorkspaceViewState(
+    val mode: WorkspaceMode = WorkspaceMode.List,
+    val selectedPin: String? = null,
+)
+
 /** A Search workspace. Missing (deleted, or access removed) is shown as its own state. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchWorkspaceViewModel(
@@ -69,7 +76,17 @@ class SearchWorkspaceViewModel(
             }
         }
 
+    private val mutableView = MutableStateFlow(WorkspaceViewState())
+
+    /** List or map, and the selected map marker; kept here so switching never loses the Search context. */
+    val view: StateFlow<WorkspaceViewState> = mutableView.asStateFlow()
+
     fun retry() = retries.update { it + 1 }
+
+    fun show(mode: WorkspaceMode) = mutableView.update { it.copy(mode = mode) }
+
+    /** Selects a map marker by its [com.gusgol.homing.core.domain.listing.MapPin.key]; null closes the preview. */
+    fun selectPin(key: String?) = mutableView.update { it.copy(selectedPin = key) }
 
     companion object {
         val OFFLINE_GRACE = 2.seconds

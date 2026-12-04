@@ -1,20 +1,31 @@
 package com.gusgol.homing.feature.searches
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.runComposeUiTest
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.DataError
 import com.gusgol.homing.core.domain.listing.Extraction
 import com.gusgol.homing.core.domain.listing.ExtractionStatus
+import com.gusgol.homing.core.domain.listing.GeoPoint
 import com.gusgol.homing.core.domain.listing.ListingFacts
 import com.gusgol.homing.core.domain.listing.ListingFeed
 import com.gusgol.homing.core.domain.listing.Money
@@ -23,11 +34,19 @@ import com.gusgol.homing.core.domain.search.search
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.common_retry
 import com.gusgol.homing.resources.listing_untitled
+import com.gusgol.homing.resources.map_close_preview
+import com.gusgol.homing.resources.map_empty_title
+import com.gusgol.homing.resources.map_pin_count
+import com.gusgol.homing.resources.map_show_list
+import com.gusgol.homing.resources.map_unavailable_title
+import com.gusgol.homing.resources.map_unlocated
 import com.gusgol.homing.resources.search_add_listing
 import com.gusgol.homing.resources.search_empty_title
 import com.gusgol.homing.resources.search_listings_error
 import com.gusgol.homing.resources.search_offline
+import com.gusgol.homing.resources.search_view_map
 import com.gusgol.homing.ui.LoadState
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,20 +58,129 @@ class SearchWorkspaceContentTest {
     private val aSearch = search("s1", "alice", "bob", name = "Próximo apartamento")
     private val events = mutableListOf<String>()
 
-    private fun androidx.compose.ui.test.ComposeUiTest.show(listings: LoadState<ListingFeed>) =
-        setContent {
-            HomingTheme(darkTheme = false) {
-                SearchWorkspaceContent(
-                    state = LoadState.Ready(aSearch),
-                    listings = listings,
-                    onBack = {},
-                    onEdit = {},
-                    onMembers = {},
-                    onAddListing = { events += "add" },
-                    onOpenListing = { events += "open:$it" },
-                    onRetry = { events += "retry" },
+    private var view by mutableStateOf(WorkspaceViewState())
+
+    private fun androidx.compose.ui.test.ComposeUiTest.show(
+        listings: LoadState<ListingFeed>,
+        mapAvailable: Boolean = true,
+    ) = setContent {
+        HomingTheme(darkTheme = false) {
+            SearchWorkspaceContent(
+                state = LoadState.Ready(aSearch),
+                listings = listings,
+                view = view,
+                onShowMode = { view = view.copy(mode = it) },
+                onSelectPin = { view = view.copy(selectedPin = it) },
+                onBack = {},
+                onEdit = {},
+                onMembers = {},
+                onAddListing = { events += "add" },
+                onOpenListing = { events += "open:$it" },
+                onRetry = { events += "retry" },
+                mapAvailable = mapAvailable,
+                // A stand-in for the platform map: one button per marker.
+                map = { pins, selected, onPinClick, modifier ->
+                    Column(modifier) {
+                        pins.forEach { pin ->
+                            Text(
+                                text =
+                                    "pin:${pin.key}:${pin.listings.size}" +
+                                        if (pin.key ==
+                                            selected
+                                        ) {
+                                            ":selected"
+                                        } else {
+                                            ""
+                                        },
+                                modifier = Modifier.clickable { onPinClick(pin.key) },
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    private fun located(
+        id: String,
+        title: String,
+        lat: Double,
+        lon: Double,
+    ) = listing(id, facts = ListingFacts(title = title, location = GeoPoint(lat, lon)))
+
+    @Test
+    fun switchingToTheMapShowsLocatedListingsAndCountsTheRest() =
+        runComposeUiTest {
+            val feed =
+                ListingFeed(
+                    listOf(
+                        located("a", "Apartamento A", -23.5614, -46.6559),
+                        located("b", "Apartamento B", -23.5615, -46.6559),
+                        located("c", "Casa C", -23.5900, -46.6800),
+                        listing("x", facts = ListingFacts(title = "Sem endereço")),
+                    ),
                 )
-            }
+            show(LoadState.Ready(feed))
+            onNodeWithText(getString(Res.string.search_view_map)).performClick()
+            // A and B share a building: one marker with two listings.
+            onNodeWithText("pin:a:2").assertExists()
+            onNodeWithText("pin:c:1").assertExists()
+            onNodeWithText(getPluralString(Res.plurals.map_unlocated, 1, 1)).assertIsDisplayed()
+
+            // Back to the list: same Search, same listings, nothing lost.
+            onNodeWithText(getString(Res.string.map_show_list)).performClick()
+            assertEquals(WorkspaceMode.List, view.mode)
+            onNodeWithTag(SearchWorkspaceTags.LIST).performScrollToNode(hasText("Sem endereço"))
+            onNodeWithText("Sem endereço").assertIsDisplayed()
+        }
+
+    @Test
+    fun selectingAMarkerPreviewsItsListingsAndOpensTheDetail() =
+        runComposeUiTest {
+            view = WorkspaceViewState(mode = WorkspaceMode.Map)
+            val feed =
+                ListingFeed(
+                    listOf(
+                        located("a", "Apartamento A", -23.5614, -46.6559),
+                        located("b", "Apartamento B", -23.5615, -46.6559),
+                        located("c", "Casa C", -23.5900, -46.6800),
+                    ),
+                )
+            show(LoadState.Ready(feed))
+            onAllNodesWithTag(SearchWorkspaceTags.PIN_PREVIEW).assertCountEquals(0)
+
+            onNodeWithText("pin:a:2").performClick()
+            onNodeWithText("pin:a:2:selected").assertExists()
+            onNodeWithTag(SearchWorkspaceTags.PIN_PREVIEW).assertIsDisplayed()
+            onNodeWithText(getPluralString(Res.plurals.map_pin_count, 2, 2)).assertIsDisplayed()
+            onNodeWithText("Apartamento B").performClick()
+            assertEquals(listOf("open:b"), events)
+
+            onNodeWithContentDescription(getString(Res.string.map_close_preview)).performClick()
+            onAllNodesWithTag(SearchWorkspaceTags.PIN_PREVIEW).assertCountEquals(0)
+        }
+
+    @Test
+    fun aMapWithNothingLocatedExplainsWhyAndOffersTheList() =
+        runComposeUiTest {
+            view = WorkspaceViewState(mode = WorkspaceMode.Map)
+            show(LoadState.Ready(ListingFeed(listOf(listing("x")))))
+            onNodeWithText(getString(Res.string.map_empty_title)).assertIsDisplayed()
+            onAllNodesWithTag(SearchWorkspaceTags.MAP).assertCountEquals(0)
+            onNodeWithText(getString(Res.string.map_show_list)).performClick()
+            assertEquals(WorkspaceMode.List, view.mode)
+        }
+
+    @Test
+    fun aBuildWithoutAMapKeepsTheListReachable() =
+        runComposeUiTest {
+            view = WorkspaceViewState(mode = WorkspaceMode.Map)
+            show(
+                LoadState.Ready(ListingFeed(listOf(located("a", "Apartamento A", -23.56, -46.65)))),
+                mapAvailable = false,
+            )
+            onNodeWithText(getString(Res.string.map_unavailable_title)).assertIsDisplayed()
+            onAllNodesWithTag(SearchWorkspaceTags.MAP).assertCountEquals(0)
         }
 
     @Test

@@ -186,3 +186,20 @@ Details, edit audit and deletion: [ADR 0007](adr/0007-listing-details-editing-an
 - **Small fix outside scope:** the *Não conseguimos configurar sua conta* title was black on the dark theme
   (no content color outside a Surface). Now uses `onSurface`.
 
+## 10 — Search map (#10)
+
+Details: [ADR 0008](adr/0008-search-map.md).
+
+- **A *Lista | Mapa* switch sits at the top of the Search.** The choice and the selected marker survive
+  opening a listing. There was no Stitch screen for this; I used Material segmented buttons in the app's
+  style.
+- **Only stated, sane coordinates are mapped.** 0,0 and out-of-range values count as no location. No
+  geocoding yet: it needs a backend key, a precision rule and Blaze, so it's a follow-up.
+- **Listings within 25 m share one marker**, placed at the first listing's own point (never averaged).
+  Tapping it lists every home there. I chose this over zoom clustering for MVP-sized Searches.
+- **Unlocated homes:** a pill reads *N imóveis sem localização · Ver na lista*. With nothing located, the
+  map explains why and offers the list.
+- **Android needs a Maps key that you create**, restricted to *Maps SDK for Android* and the app's
+  package and SHA-1 (see README). I didn't create one. Without it, Android shows *Mapa indisponível nesta
+  versão* and the list keeps working. iOS (MapKit) needs nothing.
+

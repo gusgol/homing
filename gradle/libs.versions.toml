@@ -1,4 +1,6 @@
 [versions]
+maps-compose = "9.0.1"
+play-services-maps = "20.1.0"
 kotlinx-datetime = "0.8.0"
 # Versions verified as latest stable on Maven Central / Google Maven at bootstrap time (2026-12).
 # When bumping, check Kotlin ↔ Compose Multiplatform ↔ AGP compatibility from official release notes.
@@ -27,6 +29,8 @@ android-targetSdk = "37"
 android-minSdk = "26"
 
 [libraries]
+maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
+play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "play-services-maps" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }

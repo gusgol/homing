@@ -208,5 +208,18 @@ class SearchesViewModelsTest {
             assertFalse(ready(vm).fromCache)
         }
 
+    @Test
+    fun workspaceKeepsTheChosenViewAndMarkerSelection() =
+        runTest(dispatcher) {
+            val vm = SearchWorkspaceViewModel("s1", repository, FakeListingRepository())
+            assertEquals(WorkspaceViewState(), vm.view.value)
+            vm.show(WorkspaceMode.Map)
+            vm.selectPin("a")
+            assertEquals(WorkspaceViewState(WorkspaceMode.Map, "a"), vm.view.value)
+            vm.selectPin(null)
+            vm.show(WorkspaceMode.List)
+            assertEquals(WorkspaceViewState(WorkspaceMode.List, null), vm.view.value)
+        }
+
     private fun ready(vm: SearchWorkspaceViewModel) = assertIs<LoadState.Ready<ListingFeed>>(vm.listings.value).value
 }

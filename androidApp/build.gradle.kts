@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -6,6 +8,16 @@ plugins {
 
 // Point debug builds at the local Firebase Emulator Suite: ./gradlew ... -Phoming.firebase.emulator=true
 val useFirebaseEmulator = providers.gradleProperty("homing.firebase.emulator").orNull == "true"
+
+// Google Maps key (issue #10): MAPS_API_KEY in local.properties (gitignored), a Gradle property, or the
+// environment. Never committed. Without it the app builds and its map view says the map is unavailable.
+val mapsApiKey: String =
+    providers.gradleProperty("MAPS_API_KEY").orNull
+        ?: providers.environmentVariable("MAPS_API_KEY").orNull
+        ?: rootProject.file("local.properties").takeIf { it.exists() }?.let { file ->
+            Properties().apply { file.inputStream().use { load(it) } }.getProperty("MAPS_API_KEY")
+        }
+        ?: ""
 
 android {
     namespace = "com.gusgol.homing"
@@ -38,6 +50,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // 10.0.2.2 is the host machine as seen from the Android emulator.
         buildConfigField("String", "FIREBASE_EMULATOR_HOST", if (useFirebaseEmulator) "\"10.0.2.2\"" else "null")
+        manifestPlaceholders["mapsApiKey"] = mapsApiKey
     }
 
     // One Firebase project per environment. Each flavor needs src/<flavor>/google-services.json (gitignored).

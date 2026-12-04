@@ -330,4 +330,20 @@
         <item quantity="one">%1$d imóvel</item>
         <item quantity="other">%1$d imóveis</item>
     </plurals>
+    <string name="search_view_list">Lista</string>
+    <string name="search_view_map">Mapa</string>
+    <plurals name="map_unlocated">
+        <item quantity="one">%1$d imóvel sem localização</item>
+        <item quantity="other">%1$d imóveis sem localização</item>
+    </plurals>
+    <string name="map_show_list">Ver na lista</string>
+    <string name="map_empty_title">Nenhum imóvel no mapa ainda</string>
+    <string name="map_empty_body">Um imóvel aparece no mapa quando o anúncio informa a localização. Os demais continuam na lista.</string>
+    <string name="map_unavailable_title">Mapa indisponível nesta versão</string>
+    <string name="map_unavailable_body">Seus imóveis continuam na lista.</string>
+    <plurals name="map_pin_count">
+        <item quantity="one">%1$d imóvel neste local</item>
+        <item quantity="other">%1$d imóveis neste local</item>
+    </plurals>
+    <string name="map_close_preview">Fechar</string>
 </resources>

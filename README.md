@@ -112,6 +112,21 @@ cd functions && npm ci && npm test
 firebase deploy --only functions --project gusgol-homing-dev
 ```
 
+## Maps
+
+A Search can be shown as a map ([ADR 0008](docs/adr/0008-search-map.md)):
+
+- **iOS** uses MapKit and needs no key.
+- **Android** uses Google Maps. Put a key in `local.properties` (gitignored), or pass it as a Gradle
+  property or environment variable:
+
+  ```properties
+  MAPS_API_KEY=your-key
+  ```
+
+  Restrict the key in Google Cloud to *Maps SDK for Android* and to the app's package and signing SHA-1.
+  Without a key the app still builds, and its map view says the map is unavailable.
+
 ## Sharing to Homing
 
 Android: the app accepts shared text (`ACTION_SEND`, `text/plain`) and images (`image/*`), so "Share → Homing" works from any browser or messenger. iOS: the `HomingShare` share extension saves the shared link or image in the App Group `HOMING_APP_GROUP` (`group.com.gusgol.homing.dev` in Debug), and the app opens the capture screen when it becomes active. Running it on a device needs a signing team with that App Group registered; the simulator works without one.

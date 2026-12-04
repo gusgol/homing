@@ -321,4 +321,20 @@
         <item quantity="one">%1$d home</item>
         <item quantity="other">%1$d homes</item>
     </plurals>
+    <string name="search_view_list">List</string>
+    <string name="search_view_map">Map</string>
+    <plurals name="map_unlocated">
+        <item quantity="one">%1$d home without a location</item>
+        <item quantity="other">%1$d homes without a location</item>
+    </plurals>
+    <string name="map_show_list">See in list</string>
+    <string name="map_empty_title">No homes on the map yet</string>
+    <string name="map_empty_body">A home appears on the map when its listing states its location. The others stay in the list.</string>
+    <string name="map_unavailable_title">The map isn’t available in this version</string>
+    <string name="map_unavailable_body">Your homes are still in the list.</string>
+    <plurals name="map_pin_count">
+        <item quantity="one">%1$d home at this spot</item>
+        <item quantity="other">%1$d homes at this spot</item>
+    </plurals>
+    <string name="map_close_preview">Close</string>
 </resources>

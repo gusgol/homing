@@ -10,6 +10,10 @@
             android:roundIcon="@mipmap/ic_launcher_round"
             android:supportsRtl="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <!-- Google Maps (issue #10); the key is injected at build time and restricted to this app (README). -->
+        <meta-data
+                android:name="com.google.android.geo.API_KEY"
+                android:value="${mapsApiKey}" />
         <activity
                 android:exported="true"
                 android:launchMode="singleTask"

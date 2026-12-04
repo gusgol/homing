@@ -1,12 +1,14 @@
 package com.gusgol.homing.feature.searches
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,8 +24,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -38,14 +44,28 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
+import com.gusgol.homing.core.designsystem.theme.homingCardShadow
 import com.gusgol.homing.core.designsystem.theme.tabularNumbers
 import com.gusgol.homing.core.domain.listing.ListingFeed
+import com.gusgol.homing.core.domain.listing.MapPin
+import com.gusgol.homing.core.domain.listing.mapProjection
 import com.gusgol.homing.core.domain.search.Search
+import com.gusgol.homing.platform.NativeListingMap
+import com.gusgol.homing.platform.isListingMapAvailable
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.common_back
+import com.gusgol.homing.resources.map_close_preview
+import com.gusgol.homing.resources.map_empty_body
+import com.gusgol.homing.resources.map_empty_title
+import com.gusgol.homing.resources.map_pin_count
+import com.gusgol.homing.resources.map_show_list
+import com.gusgol.homing.resources.map_unavailable_body
+import com.gusgol.homing.resources.map_unavailable_title
+import com.gusgol.homing.resources.map_unlocated
 import com.gusgol.homing.resources.participants_count
 import com.gusgol.homing.resources.search_add_listing
 import com.gusgol.homing.resources.search_edit
@@ -60,6 +80,8 @@ import com.gusgol.homing.resources.search_missing_title
 import com.gusgol.homing.resources.search_more_options
 import com.gusgol.homing.resources.search_offline
 import com.gusgol.homing.resources.search_sorted_recent
+import com.gusgol.homing.resources.search_view_list
+import com.gusgol.homing.resources.search_view_map
 import com.gusgol.homing.ui.LoadState
 import com.gusgol.homing.ui.components.ErrorContent
 import com.gusgol.homing.ui.components.LoadingContent
@@ -67,7 +89,7 @@ import com.gusgol.homing.ui.components.MessageContent
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** A Search workspace (D1 header) with its live list of listings. The map and filters arrive with #10 and #12. */
+/** A Search workspace (D1 header) with its listings as a live list or map. Filters arrive with #12. */
 @Composable
 fun SearchWorkspaceScreen(
     viewModel: SearchWorkspaceViewModel,
@@ -80,9 +102,13 @@ fun SearchWorkspaceScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listings by viewModel.listings.collectAsStateWithLifecycle()
+    val view by viewModel.view.collectAsStateWithLifecycle()
     SearchWorkspaceContent(
         state = state,
         listings = listings,
+        view = view,
+        onShowMode = viewModel::show,
+        onSelectPin = viewModel::selectPin,
         onBack = onBack,
         onEdit = onEdit,
         onMembers = onMembers,
@@ -98,6 +124,9 @@ fun SearchWorkspaceScreen(
 internal fun SearchWorkspaceContent(
     state: LoadState<Search?>,
     listings: LoadState<ListingFeed>,
+    view: WorkspaceViewState,
+    onShowMode: (WorkspaceMode) -> Unit,
+    onSelectPin: (String?) -> Unit,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onMembers: () -> Unit,
@@ -105,6 +134,15 @@ internal fun SearchWorkspaceContent(
     onOpenListing: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    mapAvailable: Boolean = isListingMapAvailable(),
+    map: MapSlot = {
+        pins,
+        selected,
+        onPinClick,
+        mapModifier,
+        ->
+        NativeListingMap(pins, selected, onPinClick, mapModifier)
+    },
 ) {
     val search = (state as? LoadState.Ready)?.value
     Scaffold(
@@ -113,7 +151,8 @@ internal fun SearchWorkspaceContent(
         floatingActionButton = {
             // An empty Search has its own call to action in the middle of the screen.
             val empty = (listings as? LoadState.Ready)?.value?.listings?.isEmpty() == true
-            if (search != null && !empty) {
+            val previewOpen = view.mode == WorkspaceMode.Map && view.selectedPin != null
+            if (search != null && !empty && !previewOpen) {
                 ExtendedFloatingActionButton(
                     onClick = onAddListing,
                     icon = { Icon(HomingIcons.Add, contentDescription = null) },
@@ -182,7 +221,18 @@ internal fun SearchWorkspaceContent(
                         modifier = content,
                     )
                 } else {
-                    ListingsContent(listings, onOpenListing, onAddListing, onRetry, content)
+                    ListingsContent(
+                        listings = listings,
+                        view = view,
+                        onShowMode = onShowMode,
+                        onSelectPin = onSelectPin,
+                        onOpenListing = onOpenListing,
+                        onAddListing = onAddListing,
+                        onRetry = onRetry,
+                        mapAvailable = mapAvailable,
+                        map = map,
+                        modifier = content,
+                    )
                 }
             }
         }
@@ -218,12 +268,25 @@ private fun SearchMenu(
     }
 }
 
+/** Draws the native map; a parameter so UI tests can stand in a fake for the platform map. */
+internal typealias MapSlot = @Composable (
+    pins: List<MapPin>,
+    selectedKey: String?,
+    onPinClick: (String) -> Unit,
+    modifier: Modifier,
+) -> Unit
+
 @Composable
 private fun ListingsContent(
     listings: LoadState<ListingFeed>,
+    view: WorkspaceViewState,
+    onShowMode: (WorkspaceMode) -> Unit,
+    onSelectPin: (String?) -> Unit,
     onOpenListing: (String) -> Unit,
     onAddListing: () -> Unit,
     onRetry: () -> Unit,
+    mapAvailable: Boolean,
+    map: MapSlot,
     modifier: Modifier,
 ) {
     when (listings) {
@@ -254,12 +317,192 @@ private fun ListingsContent(
                         },
                     )
                 } else {
-                    ListingList(feed, onOpenListing)
+                    ModeSwitch(view.mode, onShowMode)
+                    when (view.mode) {
+                        WorkspaceMode.List -> {
+                            ListingList(feed, onOpenListing)
+                        }
+
+                        WorkspaceMode.Map -> {
+                            MapContent(
+                                feed = feed,
+                                selectedKey = view.selectedPin,
+                                onSelectPin = onSelectPin,
+                                onOpenListing = onOpenListing,
+                                onShowList = { onShowMode(WorkspaceMode.List) },
+                                mapAvailable = mapAvailable,
+                                map = map,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun ModeSwitch(
+    mode: WorkspaceMode,
+    onShowMode: (WorkspaceMode) -> Unit,
+) {
+    val spacing = HomingTheme.spacing
+    SingleChoiceSegmentedButtonRow(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.pageMargin, vertical = spacing.gutterXs),
+    ) {
+        val modes = WorkspaceMode.entries
+        modes.forEachIndexed { index, option ->
+            SegmentedButton(
+                selected = option == mode,
+                onClick = { onShowMode(option) },
+                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                icon = {},
+            ) {
+                Text(
+                    stringResource(
+                        when (option) {
+                            WorkspaceMode.List -> Res.string.search_view_list
+                            WorkspaceMode.Map -> Res.string.search_view_map
+                        },
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/** The same listings as the list, placed by their stated coordinates (see mapProjection). */
+@Composable
+private fun MapContent(
+    feed: ListingFeed,
+    selectedKey: String?,
+    onSelectPin: (String?) -> Unit,
+    onOpenListing: (String) -> Unit,
+    onShowList: () -> Unit,
+    mapAvailable: Boolean,
+    map: MapSlot,
+) {
+    val projection = remember(feed.listings) { mapProjection(feed.listings) }
+    val showList: @Composable () -> Unit = {
+        Button(onClick = onShowList) { Text(stringResource(Res.string.map_show_list)) }
+    }
+    when {
+        !mapAvailable -> {
+            MessageContent(
+                title = stringResource(Res.string.map_unavailable_title),
+                body = stringResource(Res.string.map_unavailable_body),
+                modifier = Modifier.fillMaxSize(),
+                action = showList,
+            )
+        }
+
+        projection.pins.isEmpty() -> {
+            MessageContent(
+                title = stringResource(Res.string.map_empty_title),
+                body = stringResource(Res.string.map_empty_body),
+                modifier = Modifier.fillMaxSize(),
+                action = showList,
+            )
+        }
+
+        else -> {
+            // A selection whose listings were deleted or moved simply closes.
+            val selected = projection.pin(selectedKey)
+            Box(Modifier.fillMaxSize()) {
+                map(
+                    projection.pins,
+                    selected?.key,
+                    { onSelectPin(it) },
+                    Modifier.fillMaxSize().testTag(SearchWorkspaceTags.MAP),
+                )
+                if (projection.unlocated.isNotEmpty()) {
+                    UnlocatedNote(projection.unlocated.size, onShowList, Modifier.align(Alignment.TopCenter))
+                }
+                if (selected != null) {
+                    PinPreview(
+                        pin = selected,
+                        onOpenListing = onOpenListing,
+                        onClose = { onSelectPin(null) },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnlocatedNote(
+    count: Int,
+    onShowList: () -> Unit,
+    modifier: Modifier,
+) {
+    val spacing = HomingTheme.spacing
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = modifier.padding(spacing.gutterSm).homingCardShadow(MaterialTheme.shapes.extraLarge),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = spacing.gutterMd),
+        ) {
+            Text(
+                pluralStringResource(Res.plurals.map_unlocated, count, count),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            TextButton(onClick = onShowList) { Text(stringResource(Res.string.map_show_list)) }
+        }
+    }
+}
+
+/** The listings at the selected marker; each opens its detail. */
+@Composable
+private fun PinPreview(
+    pin: MapPin,
+    onOpenListing: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
+    val spacing = HomingTheme.spacing
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(spacing.gutterSm)
+                .homingCardShadow(MaterialTheme.shapes.extraLarge)
+                .testTag(SearchWorkspaceTags.PIN_PREVIEW),
+    ) {
+        Column(
+            modifier = Modifier.padding(spacing.gutterSm).heightIn(max = PreviewMaxHeight),
+            verticalArrangement = Arrangement.spacedBy(spacing.gutterXs),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = pluralStringResource(Res.plurals.map_pin_count, pin.listings.size, pin.listings.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(start = spacing.gutterXs),
+                )
+                IconButton(onClick = onClose) {
+                    Icon(HomingIcons.Close, contentDescription = stringResource(Res.string.map_close_preview))
+                }
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing.gutterXs)) {
+                items(pin.listings, key = { it.id }) { listing ->
+                    CompactListingRow(listing, onClick = { onOpenListing(listing.id) })
+                }
+            }
+        }
+    }
+}
+
+private val PreviewMaxHeight = 280.dp
 
 @Composable
 private fun ListingList(
@@ -321,4 +564,6 @@ private fun OfflineNotice() {
 
 internal object SearchWorkspaceTags {
     const val LIST = "search_listing_list"
+    const val MAP = "search_listing_map"
+    const val PIN_PREVIEW = "search_pin_preview"
 }

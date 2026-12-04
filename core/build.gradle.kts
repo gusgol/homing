@@ -63,6 +63,9 @@ kotlin {
             // Photo Picker launcher (rememberLauncherForActivityResult).
             implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.client.okhttp)
+            // Search map (issue #10): Google Maps on Android; iOS uses MapKit from the platform.
+            implementation(libs.maps.compose)
+            implementation(libs.play.services.maps)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

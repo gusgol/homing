@@ -121,8 +121,7 @@ private fun Details(listing: Listing) {
     }
     val place = listing.place()
     Text(
-        text =
-            facts.title ?: facts.address ?: place ?: listing.source.host ?: stringResource(Res.string.listing_untitled),
+        text = listingTitle(listing),
         style = MaterialTheme.typography.titleMedium,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -174,6 +173,60 @@ private fun Details(listing: Listing) {
         )
     }
 }
+
+/** A one-line listing for the map preview: title, place and price, opening the detail on tap. */
+@Composable
+internal fun CompactListingRow(
+    listing: Listing,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val facts = listing.facts
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = colors.surfaceContainerLowest,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(HomingTheme.spacing.gutterSm),
+            verticalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterXs),
+        ) {
+            Text(
+                text = listingTitle(listing),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val details =
+                listOfNotNull(
+                    facts.price?.let { BrNumbers.formatMoney(it) },
+                    facts.areaM2?.let { "${BrNumbers.formatDecimal(it)} m²" },
+                    facts.bedrooms?.let { pluralStringResource(Res.plurals.listing_bedrooms, it, it) },
+                    listing.place().takeIf { facts.title != null || facts.address != null },
+                )
+            if (details.isNotEmpty()) {
+                Text(
+                    text = details.joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium.tabularNumbers(),
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** The best name a listing has: title, address, place, site, or "untitled". Never invented. */
+@Composable
+internal fun listingTitle(listing: Listing): String =
+    listing.facts.title
+        ?: listing.facts.address
+        ?: listing.place()
+        ?: listing.source.host
+        ?: stringResource(Res.string.listing_untitled)
 
 /** Neighborhood and city as the source gave them, e.g. "Pinheiros, São Paulo". */
 internal fun Listing.place(): String? =
