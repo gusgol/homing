@@ -361,4 +361,25 @@
     <string name="status_want_visit">Quero visitar</string>
     <string name="status_visited">Visitado</string>
     <string name="status_rejected">Descartado</string>
+    <string name="filter_title">Filtros e ordenação</string>
+    <string name="filter_reset">Limpar filtros</string>
+    <string name="filter_apply">Aplicar</string>
+    <string name="filter_empty">Nenhum imóvel corresponde aos filtros.</string>
+    <string name="filter_invalid">Confira os valores e os intervalos informados.</string>
+    <string name="filter_min_price">Preço mínimo (R$)</string>
+    <string name="filter_max_price">Preço máximo (R$)</string>
+    <string name="filter_min_area">Área mínima (m²)</string>
+    <string name="filter_max_area">Área máxima (m²)</string>
+    <string name="filter_bedrooms">Dormitórios mínimos</string>
+    <string name="filter_status">Situação</string>
+    <string name="filter_location">Localização no mapa</string>
+    <string name="filter_sort">Ordenar por</string>
+    <string name="filter_all">Todos</string>
+    <string name="filter_yes">Com localização</string>
+    <string name="filter_no">Sem localização</string>
+    <string name="filter_recent">Mais recentes</string>
+    <string name="filter_price">Menor preço</string>
+    <string name="filter_area">Menor área</string>
+    <string name="filter_rating">Minha avaliação</string>
+    <string name="filter_active">Filtros ativos</string>
 </resources>
