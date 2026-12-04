@@ -74,8 +74,8 @@ export async function readImageListing(deps: ImageDeps): Promise<ExtractionOutco
       fields: AI_FIELDS,
       image: { mimeType, data: bytes },
     });
-  } catch (error) {
-    deps.log?.('AI image reading failed', { error: String((error as Error)?.message ?? error) });
+  } catch {
+    deps.log?.('AI image reading failed', { category: 'model_failed' });
     return fail('internal');
   }
   const parsed = aiAnswerSchema.safeParse(raw);

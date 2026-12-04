@@ -1,5 +1,6 @@
+import { addAbortSignal } from 'node:stream';
 import { initializeApp } from 'firebase-admin/app';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { onDocumentDeleted, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { defineString } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
@@ -41,6 +42,7 @@ export const extractListingFacts = onDocumentWritten(
     region: 'southamerica-east1',
     timeoutSeconds: 90,
     memory: '512MiB',
+    concurrency: 4,
     maxInstances: 10,
     retry: false,
   },
@@ -51,59 +53,93 @@ export const extractListingFacts = onDocumentWritten(
     const ref = event.data.after.ref;
     const attempt = after!.extraction!.attempt!;
     const db = getFirestore();
-    const ids = { searchId: event.params.searchId, listingId: event.params.listingId, attempt };
+    const { searchId, listingId } = event.params;
 
-    const claim = await db.runTransaction(async (tx) => {
-      const current = (await tx.get(ref)).data() as StoredListing | undefined;
-      if (!canClaim(current, attempt)) return 'skip' as const;
-      const uid = current?.source?.capturedBy ?? 'unknown';
-      const quotaRef = db.collection('extractionQuotas').doc(uid);
-      const quota = quotaDecision((await tx.get(quotaRef)).data(), new Date().toISOString().slice(0, 10));
-      tx.set(quotaRef, quota.next);
-      tx.update(ref, {
-        'extraction.status': quota.allowed ? 'processing' : 'failed',
-        'extraction.error': quota.allowed ? null : 'rate_limited',
-        'extraction.updatedAt': FieldValue.serverTimestamp(),
+    const started = Date.now();
+    const metrics = { correlationId: event.id, attempt, sourceType: after?.source?.type === 'image' ? 'image' : 'url' };
+    let modelCalls = 0;
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let claimed = false;
+    try {
+      const claim = await db.runTransaction(async (tx) => {
+        const current = (await tx.get(ref)).data() as StoredListing | undefined;
+        if (!canClaim(current, attempt)) return 'skip';
+        const uid = current?.source?.capturedBy;
+        const search = await tx.get(ref.parent.parent!);
+        if (!uid || !search.exists) return 'skip';
+        const now = new Date();
+        const quotaRef = db.collection('extractionQuotas').doc(uid);
+        const globalRef = db.collection('extractionLimits').doc('global');
+        const [user, global, deleting] = await tx.getAll(quotaRef, globalRef, db.collection('accountDeletions').doc(uid));
+        const quota = quotaDecision(user.data(), now.toISOString().slice(0, 10));
+        const project = quotaDecision(global.data(), now.toISOString().slice(0, 10), 500);
+        const allowed = !deleting.exists && quota.allowed && project.allowed;
+        if (allowed) {
+          tx.set(quotaRef, { ...quota.next, expiresAt: Timestamp.fromMillis(now.getTime() + 48 * 60 * 60 * 1000) });
+          tx.set(globalRef, project.next);
+        }
+        tx.update(ref, {
+          'extraction.status': allowed ? 'processing' : 'failed',
+          'extraction.error': allowed ? null : 'rate_limited',
+          'extraction.updatedAt': FieldValue.serverTimestamp(),
+        });
+        return allowed ? 'run' : 'limited';
       });
-      return quota.allowed ? ('run' as const) : ('limited' as const);
-    });
-    if (claim !== 'run') {
-      logger.info('Extraction not run', { ...ids, reason: claim });
-      return;
-    }
-
-    const ai =
-      aiExtraction.value() === 'vertex'
-        ? vertexModel({ project: process.env.GCLOUD_PROJECT ?? '', location: aiLocation.value(), model: aiModel.value() })
+      if (claim === 'skip') return;
+      if (claim === 'limited') {
+        logger.info('Extraction finished', { ...metrics, status: 'failed', category: 'rate_limited', latencyMs: Date.now() - started, modelCalls });
+        return;
+      }
+      claimed = true;
+      const ai = aiExtraction.value() === 'vertex'
+        ? vertexModel({
+            project: process.env.GCLOUD_PROJECT ?? '',
+            location: aiLocation.value(),
+            model: aiModel.value(),
+            onCall: () => { modelCalls++; },
+            onUsage: (input, output) => { inputTokens += input; outputTokens += output; },
+          })
         : undefined;
-    const log = (message: string, data?: Record<string, unknown>) => logger.warn(message, { ...ids, ...data });
-    const outcome: ExtractionOutcome =
-      after!.source?.type === 'image'
+      const log = () => logger.warn('Extraction model failed', { ...metrics, category: 'model_failed' });
+      const outcome = metrics.sourceType === 'image'
         ? await readImageListing({
-            // The path is derived from the ids, never read from the document.
-            loadImage: () => downloadImage(imagePath(ids.searchId, ids.listingId)),
+            loadImage: () => downloadImage(imagePath(searchId, listingId)),
             ai,
             log,
           })
-        : await extractUrl(after!.source?.url ?? '', ai, log);
-
-    await db.runTransaction(async (tx) => {
-      const current = (await tx.get(ref)).data() as StoredListing | undefined;
-      const update = outcomeUpdate(current, attempt, outcome);
-      if (!update) return;
-      tx.update(ref, {
-        ...update,
-        'extraction.updatedAt': FieldValue.serverTimestamp(),
-        updatedAt: FieldValue.serverTimestamp(),
+        : await extractUrl(after?.source?.url ?? '', ai, log);
+      await recordOutcome(outcome);
+      logger.info('Extraction finished', {
+        ...metrics, status: outcome.status, category: outcome.error,
+        latencyMs: Date.now() - started, modelCalls, inputTokens, outputTokens,
       });
-    });
-    // Never log the URL, page content or image (they may carry personal data).
-    logger.info('Extraction finished', {
-      ...ids,
-      status: outcome.status,
-      error: outcome.error,
-      fields: Object.keys(outcome.facts).length,
-    });
+    } catch {
+      logger.error('Extraction finished', {
+        ...metrics, status: 'failed', category: 'internal',
+        latencyMs: Date.now() - started, modelCalls, inputTokens, outputTokens,
+      });
+      if (claimed) {
+        try {
+          await recordOutcome({ status: 'failed', error: 'internal', facts: {}, provenance: {} });
+        } catch {
+          logger.error('Extraction outcome write failed', { ...metrics, category: 'write_failed' });
+        }
+      }
+    }
+
+    async function recordOutcome(outcome: ExtractionOutcome) {
+      await db.runTransaction(async (tx) => {
+        const current = (await tx.get(ref)).data() as StoredListing | undefined;
+        const update = outcomeUpdate(current, attempt, outcome);
+        if (!update) return;
+        tx.update(ref, {
+          ...update,
+          'extraction.updatedAt': FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      });
+    }
   },
 );
 
@@ -122,15 +158,25 @@ export const cleanUpDeletedListing = onDocumentDeleted(
   async (event) => {
     const { searchId, listingId } = event.params;
     const db = getFirestore();
-    await cleanUpListing(
-      {
-        deleteFiles: (prefix) => getStorage().bucket().deleteFiles({ prefix }),
-        deleteChildren: (path) => db.recursiveDelete(db.doc(path)),
-      },
-      searchId,
-      listingId,
-    );
-    logger.info('Deleted listing cleaned up', { searchId, listingId });
+    try {
+      const listing = db.doc(`searches/${searchId}/listings/${listingId}`);
+      const [current, searchDeletion] = await db.getAll(listing, db.collection('searchDeletions').doc(searchId));
+      if (current.exists || searchDeletion.exists) return;
+      await cleanUpListing(
+        {
+          deleteFiles: (prefix) => getStorage().bucket().deleteFiles({ prefix }),
+          deleteChildren: async (path) => {
+            for (const child of await db.doc(path).listCollections()) await db.recursiveDelete(child);
+          },
+        },
+        searchId,
+        listingId,
+      );
+      logger.info('Deleted listing cleaned up', { correlationId: event.id });
+    } catch {
+      logger.error('Listing cleanup failed', { correlationId: event.id, category: 'cleanup_failed' });
+      throw new Error('Listing cleanup failed');
+    }
   },
 );
 
@@ -154,13 +200,27 @@ function extractUrl(
   });
 }
 
-/** Downloads a source image, refusing anything over the size limit before reading it. */
+/** Downloads only the fixed source object, with independent byte and time limits. */
 async function downloadImage(path: string): Promise<Buffer> {
-  const file = getStorage().bucket().file(path);
-  const [exists] = await file.exists();
-  if (!exists) throw new ExtractionError('unreadable_image', 'Source image missing');
-  const [metadata] = await file.getMetadata();
-  if (Number(metadata.size ?? 0) > MAX_IMAGE_BYTES) throw new ExtractionError('unreadable_image', 'Too large');
-  const [bytes] = await file.download();
-  return bytes;
+  const stream = getStorage().bucket().file(path).createReadStream();
+  const signal = AbortSignal.timeout(15_000);
+  addAbortSignal(signal, stream);
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    for await (const chunk of stream) {
+      size += chunk.length;
+      if (size > MAX_IMAGE_BYTES) throw new ExtractionError('unreadable_image');
+      chunks.push(chunk as Buffer);
+    }
+    return Buffer.concat(chunks, size);
+  } catch (error) {
+    if (signal.aborted) throw new ExtractionError('timeout');
+    if ((error as { code?: number }).code === 404) throw new ExtractionError('unreadable_image');
+    throw error;
+  } finally {
+    stream.destroy();
+  }
 }
+
+export { deleteAccount, deleteSearch, purgeAccount, purgeSearch, queueDeletedAccount } from './deletion.js';

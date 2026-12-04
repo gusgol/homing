@@ -302,6 +302,16 @@ describe('removing and leaving', () => {
     await assertFails(updateDoc(doc(db('alice'), 'searches', 's1'), { memberIds: ['alice'] }));
   });
 
+  test('membership removal requires deleting the member document in the same batch', async () => {
+    for (const caller of ['alice', 'bob']) {
+      const fs = db(caller);
+      await assertFails(updateDoc(doc(fs, 'searches', 's1'), { memberIds: arrayRemove('bob') }));
+      const batch = writeBatch(fs);
+      batch.delete(doc(fs, 'searches', 's1', 'members', 'bob'));
+      await assertFails(batch.commit());
+    }
+  });
+
   test('a member leaves', async () => {
     await assertSucceeds(remove(db('bob'), 'bob'));
     await assertFails(getDoc(doc(db('bob'), 'searches', 's1')));

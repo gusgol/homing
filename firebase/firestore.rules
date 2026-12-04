@@ -6,7 +6,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isOwner(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return isSignedIn() && request.auth.uid == uid;
     }
 
     function nullOrStringUpTo(value, max) {
@@ -46,7 +46,8 @@ service cloud.firestore {
     // Searches (issue #4). A Search is the collaboration boundary: membership (memberIds, mirrored by
     // members/{uid} with the role) grants access to the Search and everything inside it.
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null
+        && !exists(/databases/$(database)/documents/accountDeletions/$(request.auth.uid));
     }
 
     function searchPath(searchId) {
@@ -103,6 +104,7 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.resource.data.keys().hasAll(searchKeys())
         && request.resource.data.keys().hasOnly(searchKeys())
+        && !exists(/databases/$(database)/documents/searchDeletions/$(searchId))
         && validSearchText(request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid]
@@ -146,10 +148,12 @@ service cloud.firestore {
       // The owner removes exactly one other member. The owner can never be removed (last-owner
       // protection; ownership transfer is not supported yet).
       function ownerRemovesMember() {
+        let removed = resource.data.memberIds.removeAll(request.resource.data.memberIds);
         return changesOnlyMembers()
           && resource.data.ownerId == request.auth.uid
           && after().difference(before()).size() == 0
-          && before().difference(after()).size() == 1
+          && removed.size() == 1
+          && !existsAfter(memberPath(searchId, removed[0]))
           && resource.data.ownerId in request.resource.data.memberIds
           && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1;
       }
@@ -160,6 +164,7 @@ service cloud.firestore {
           && request.auth.uid != resource.data.ownerId
           && request.auth.uid in resource.data.memberIds
           && after() == before().difference([request.auth.uid].toSet())
+          && !existsAfter(memberPath(searchId, request.auth.uid))
           && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1;
       }
 
@@ -353,7 +358,7 @@ service cloud.firestore {
         match /ratings/{uid} {
           allow read: if isSearchMember(searchId);
           allow create, update: if isSearchMember(searchId) && uid == request.auth.uid
-            && exists(/databases/$(database)/documents/searches/$(searchId)/listings/$(listingId))
+            && existsAfter(/databases/$(database)/documents/searches/$(searchId)/listings/$(listingId))
             && request.resource.data.keys().hasAll(['uid', 'stars', 'updatedAt'])
             && request.resource.data.keys().hasOnly(['uid', 'stars', 'updatedAt'])
             && request.resource.data.uid == uid
@@ -366,7 +371,7 @@ service cloud.firestore {
         match /comments/{commentId} {
           allow read: if isSearchMember(searchId);
           allow create: if isSearchMember(searchId)
-            && exists(/databases/$(database)/documents/searches/$(searchId)/listings/$(listingId))
+            && existsAfter(/databases/$(database)/documents/searches/$(searchId)/listings/$(listingId))
             && request.resource.data.keys().hasAll(['authorId', 'text', 'createdAt'])
             && request.resource.data.keys().hasOnly(['authorId', 'text', 'createdAt'])
             && request.resource.data.authorId == request.auth.uid
@@ -393,7 +398,7 @@ service cloud.firestore {
         }
 
         allow get: if isSignedIn()
-          && (isSearchOwner(searchId) || resource.data.email == callerEmail());
+          && (isSearchOwner(searchId) || (exists(searchPath(searchId)) && resource.data.email == callerEmail()));
         allow list: if isSearchOwner(searchId);
 
         allow create: if isSearchOwner(searchId)
@@ -441,9 +446,8 @@ service cloud.firestore {
     // Connectivity probe used by FirebaseBackendHealthCheck: each signed-in user may
     // read/write only their own document, containing only a string `nonce`.
     match /_health/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if request.auth != null
-        && request.auth.uid == uid
+      allow read: if isOwner(uid);
+      allow write: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['nonce'])
         && request.resource.data.nonce is string
         && request.resource.data.nonce.size() <= 64;

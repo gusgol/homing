@@ -33,9 +33,9 @@ export async function extractListing(url: string, deps: ExtractDeps): Promise<Ex
   if (deps.ai) {
     try {
       await fillWithAi(deps.ai, sheet, text);
-    } catch (error) {
+    } catch {
       // AI is optional: deterministic results stand on their own.
-      deps.log?.('AI extraction failed', { error: String((error as Error)?.message ?? error) });
+      deps.log?.('AI extraction failed', { category: 'model_failed' });
     }
   }
   const found = Object.keys(sheet.facts).length;
