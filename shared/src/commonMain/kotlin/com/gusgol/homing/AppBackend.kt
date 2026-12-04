@@ -1,9 +1,10 @@
 package com.gusgol.homing
 
+import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.data.firebase.FirebaseBackend
-import com.gusgol.homing.data.firebase.firebaseBackendHealthCheck
+import com.gusgol.homing.data.firebase.firebaseAuthRepository
+import com.gusgol.homing.data.firebase.firestoreUserProfileRepository
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.launch
 
 /**
  * Composition root for the backend, called once from each platform entry point after the platform
@@ -14,8 +15,15 @@ import kotlinx.coroutines.launch
 fun initializeBackend(firebaseEmulatorHost: String?) {
     if (firebaseEmulatorHost.isNullOrBlank()) return
     FirebaseBackend.useEmulators(firebaseEmulatorHost)
-    // Local-development diagnostic only: prove the app can reach the emulators.
-    MainScope().launch {
-        println("Homing backend health (emulator): ${firebaseBackendHealthCheck().check()}")
+}
+
+/** App-lifetime objects. Created on first use, which must come after [initializeBackend]. */
+object AppGraph {
+    val authSession: AuthSession by lazy {
+        AuthSession(
+            auth = firebaseAuthRepository(),
+            profiles = firestoreUserProfileRepository(),
+            scope = MainScope(),
+        )
     }
 }

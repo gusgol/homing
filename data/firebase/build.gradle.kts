@@ -1,7 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Firebase adapters (GitLive SDK). Implements :core domain interfaces; SDK types never leave this module.
-// iOS tests are not run here: GitLive's klibs require the Firebase iOS frameworks at link time (docs/adr/0001).
+// Tests live in androidHostTest (JVM only): GitLive's klibs need the Firebase iOS frameworks at link time,
+// so an iOS test binary for this module cannot link (docs/adr/0001).
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)

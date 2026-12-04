@@ -79,13 +79,25 @@ Point an app at the emulators:
 - Android: add `-Phoming.firebase.emulator=true` to the Gradle command (the app uses `10.0.2.2` from the emulator).
 - iOS: build with `HOMING_FIREBASE_EMULATOR_HOST=127.0.0.1` (add it to the `xcodebuild` command, or set the build setting in Xcode).
 
-In emulator mode the app runs a connectivity check on launch and logs `Homing backend health (emulator): Healthy`.
+In emulator mode, accounts you create exist only in the Auth emulator (see them at http://localhost:4000/auth), and password reset emails are listed there instead of being sent.
 
-Emulator-backed smoke test (needs a running Android emulator or device): starts the emulators, signs in anonymously, and round-trips a fixture document:
+Emulator-backed end-to-end test (needs a running Android emulator or device): signs up, bootstraps the `users/{uid}` profile twice (idempotent, through the real Security Rules), signs out, and signs back in:
 
 ```bash
-firebase emulators:exec --only auth,firestore,storage "./gradlew :androidApp:connectedDevDebugAndroidTest"
+firebase emulators:exec --only auth,firestore "./gradlew :androidApp:connectedDevDebugAndroidTest"
 ```
+
+## Security Rules tests
+
+Firestore rules (`firebase/firestore.rules`) are tested against the emulator with a `demo-` project, so no credentials are needed. Requires Node.js and Java 21. Runs in CI.
+
+```bash
+cd firebase/tests && npm ci && npm run test:emulator
+```
+
+## Authentication
+
+Email and password, with password reset (decisions in [ADR 0002](docs/adr/0002-authentication-and-user-profile.md)). For the real dev project, enable the **Email/Password** provider in the Firebase console (Authentication → Sign-in method) and create the Firestore database; until then use the emulators.
 
 ## Test and check
 

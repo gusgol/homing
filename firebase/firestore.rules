@@ -1,9 +1,47 @@
 rules_version = '2';
 
-// Baseline: deny everything. Feature issues add access rules (with emulator tests) as they
-// introduce collections. See AGENTS.md §6.
+// Default deny: every collection must be opened explicitly, with emulator tests in firebase/tests.
+// See AGENTS.md §6.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function nullOrStringUpTo(value, max) {
+      return value == null || (value is string && value.size() <= max);
+    }
+
+    // User profile (issue #3), written by the client on sign-in via a create-or-update transaction.
+    // Only the owner can read or write it; nobody can list profiles. Deletion happens on the backend
+    // with account deletion (not from clients).
+    match /users/{uid} {
+      function profileKeys() {
+        return ['uid', 'displayName', 'email', 'avatarUrl', 'createdAt', 'updatedAt'];
+      }
+
+      function validProfile(data) {
+        return data.keys().hasAll(profileKeys())
+          && data.keys().hasOnly(profileKeys())
+          && data.uid == uid
+          && nullOrStringUpTo(data.displayName, 100)
+          && nullOrStringUpTo(data.email, 254)
+          && nullOrStringUpTo(data.avatarUrl, 2048)
+          && data.createdAt is timestamp
+          && data.updatedAt == request.time;
+      }
+
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid)
+        && validProfile(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(uid)
+        && validProfile(request.resource.data)
+        && request.resource.data.diff(resource.data).unchangedKeys().hasAll(['uid', 'createdAt']);
+      allow delete: if false;
+    }
 
     // Connectivity probe used by FirebaseBackendHealthCheck: each signed-in user may
     // read/write only their own document, containing only a string `nonce`.

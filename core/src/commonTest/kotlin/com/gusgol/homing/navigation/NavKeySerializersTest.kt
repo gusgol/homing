@@ -7,7 +7,14 @@ import kotlin.test.assertNotNull
 class NavKeySerializersTest {
     @Test
     fun everyDestinationIsRegisteredForBackStackSaving() {
-        val destinations: List<NavKey> = listOf(HomeDestination)
+        val destinations: List<NavKey> =
+            listOf(
+                WelcomeDestination,
+                SignInDestination,
+                SignUpDestination,
+                ResetPasswordDestination("ana@example.test"),
+                HomeDestination,
+            )
 
         destinations.forEach { key ->
             assertNotNull(

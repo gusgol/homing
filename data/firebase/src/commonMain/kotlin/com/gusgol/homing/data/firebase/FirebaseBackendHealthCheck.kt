@@ -15,8 +15,8 @@ import kotlin.random.Random
 fun firebaseBackendHealthCheck(): BackendHealthCheck = FirebaseBackendHealthCheck(Firebase.auth, Firebase.firestore)
 
 /**
- * Signs in anonymously (if needed), writes a probe to `_health/{uid}`, and reads it back.
- * Security Rules allow each user to touch only their own probe document.
+ * Writes a probe to `_health/{uid}` for the signed-in user and reads it back. It never signs in by itself, so
+ * it cannot create a session behind the app's back. Security Rules allow each user only their own probe.
  */
 internal class FirebaseBackendHealthCheck(
     private val auth: FirebaseAuth,
@@ -24,9 +24,9 @@ internal class FirebaseBackendHealthCheck(
 ) : BackendHealthCheck {
     override suspend fun check(): BackendHealth =
         try {
-            val user = auth.currentUser ?: auth.signInAnonymously().user
+            val user = auth.currentUser
             if (user == null) {
-                BackendHealth.Unhealthy("no-user")
+                BackendHealth.Unhealthy("not-signed-in")
             } else {
                 val probe = HealthProbe(nonce = Random.nextLong().toString())
                 val document = firestore.collection(HEALTH_COLLECTION).document(user.uid)

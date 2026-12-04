@@ -1,7 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Default locale: Brazilian Portuguese (pt-BR). -->
+<!-- Default locale: Brazilian Portuguese (pt-BR). Voice and terminology: docs/design/design-system.md. -->
 <resources>
     <string name="app_name">Homing</string>
     <string name="home_empty_title">Nenhuma busca ainda</string>
     <string name="home_empty_body">Crie uma busca para começar a reunir imóveis com quem mora com você.</string>
+    <string name="home_sign_out">Sair</string>
+
+    <!-- Session -->
+    <string name="session_loading">Carregando sua conta</string>
+    <string name="session_expired">Sua sessão expirou. Entre novamente para continuar.</string>
+    <string name="profile_setup_failed_title">Não conseguimos preparar sua conta</string>
+    <string name="profile_setup_failed_body">Verifique sua conexão e tente novamente. Seus dados continuam seguros.</string>
+    <string name="profile_setup_retry">Tentar novamente</string>
+
+    <!-- Welcome -->
+    <string name="welcome_title">Encontre seu próximo lar, juntos.</string>
+    <string name="welcome_body">Reúna anúncios de portais, Instagram e WhatsApp em um espaço compartilhado para comparar imóveis, explorar bairros e decidir sem pressa.</string>
+    <string name="welcome_get_started">Começar</string>
+    <string name="welcome_have_account">Já tenho uma conta</string>
+
+    <!-- Shared auth -->
+    <string name="auth_back">Voltar</string>
+    <string name="auth_email_label">E-mail</string>
+    <string name="auth_email_placeholder">seu@email.com.br</string>
+    <string name="auth_password_label">Senha</string>
+    <string name="auth_show_password">Mostrar senha</string>
+    <string name="auth_hide_password">Ocultar senha</string>
+
+    <!-- Sign in -->
+    <string name="sign_in_title">Entrar na sua conta</string>
+    <string name="sign_in_body">Acesse suas buscas compartilhadas e continue de onde parou.</string>
+    <string name="sign_in_forgot_password">Esqueci minha senha</string>
+    <string name="sign_in_submit">Entrar</string>
+    <string name="sign_in_no_account">Ainda não tem conta?</string>
+    <string name="sign_in_create_account">Criar conta</string>
+
+    <!-- Sign up -->
+    <string name="sign_up_title">Criar sua conta</string>
+    <string name="sign_up_body">Comece sua primeira busca e convide quem está procurando um lar com você.</string>
+    <string name="sign_up_name_label">Nome completo</string>
+    <string name="sign_up_name_placeholder">Como você quer ser chamado</string>
+    <string name="sign_up_password_placeholder">Mínimo de 8 caracteres</string>
+    <string name="sign_up_confirm_label">Confirmar senha</string>
+    <string name="sign_up_confirm_placeholder">Repita sua senha</string>
+    <string name="sign_up_submit">Criar conta</string>
+    <string name="sign_up_have_account">Já tem uma conta?</string>
+    <string name="sign_up_sign_in">Entrar</string>
+
+    <!-- Reset password -->
+    <string name="reset_title">Recuperar senha</string>
+    <string name="reset_body">Informe o e-mail da sua conta. Vamos enviar um link para você escolher uma nova senha.</string>
+    <string name="reset_submit">Enviar link de recuperação</string>
+    <string name="reset_sent">Se houver uma conta com esse e-mail, você vai receber o link em alguns minutos. Confira também a caixa de spam.</string>
+    <string name="reset_remembered">Lembrou sua senha?</string>
+
+    <!-- Field errors -->
+    <string name="field_error_required">Preencha este campo.</string>
+    <string name="field_error_invalid_email">Confira o e-mail. Ele precisa ter o formato nome@dominio.com.</string>
+    <string name="field_error_password_too_short">A senha precisa ter pelo menos 8 caracteres.</string>
+    <string name="field_error_passwords_do_not_match">As senhas não são iguais.</string>
+    <string name="field_error_too_long">Este texto está longo demais.</string>
+
+    <!-- Auth errors -->
+    <string name="auth_error_invalid_credentials">E-mail ou senha incorretos.</string>
+    <string name="auth_error_email_in_use">Já existe uma conta com esse e-mail. Tente entrar.</string>
+    <string name="auth_error_weak_password">Escolha uma senha mais forte.</string>
+    <string name="auth_error_invalid_email">Confira o e-mail informado.</string>
+    <string name="auth_error_user_disabled">Esta conta está desativada.</string>
+    <string name="auth_error_too_many_requests">Muitas tentativas. Aguarde alguns minutos e tente de novo.</string>
+    <string name="auth_error_network">Sem conexão. Verifique sua internet e tente de novo.</string>
+    <string name="auth_error_unknown">Algo deu errado. Tente de novo em instantes.</string>
 </resources>

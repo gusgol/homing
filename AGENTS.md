@@ -117,7 +117,7 @@ Provider SDK types (Firestore snapshots, `FirebaseUser`, provider exceptions, AI
 - Environments: local = Emulator Suite, dev = `gusgol-homing-dev`, prod = not yet created. Client config files are gitignored; see README.
 - Privileged credentials (Admin SDK, service accounts, AI provider keys) never ship in the client.
 
-Initial Firestore shape (a proposal; validate and record in an ADR before implementing):
+Initial Firestore shape (a proposal; validate and record in an ADR before implementing each collection; `users/{uid}` is recorded in [ADR 0002](docs/adr/0002-authentication-and-user-profile.md)):
 
 ```
 users/{uid}

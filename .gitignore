@@ -28,3 +28,6 @@ DerivedData/
 
 # Firebase emulator logs
 *-debug.log
+
+# Node (Security Rules tests)
+node_modules/
