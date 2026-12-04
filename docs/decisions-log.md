@@ -167,3 +167,22 @@ Details, edit audit and deletion: [ADR 0007](adr/0007-listing-details-editing-an
   - The Compose compatibility check warns that Coil was built against an older skiko.
   - Photos load fine on the iOS simulator. I'll revisit when Coil ships a newer build.
 - ***Abrir anúncio* uses the system browser.**
+
+## 09 — Search property list (#9)
+
+- **Cards show what the listing has, nothing more.**
+  - Cover: the first https photo, with a quiet house placeholder when there's none or it fails to load.
+  - Title falls back to address → neighborhood/city → site → *Imóvel sem título*.
+  - A neighborhood/city line, price, area/bedrooms/parking, status (*Para revisar*, *Lendo o anúncio…*).
+  - Status label and site are unchanged from #6–#8. No Stitch screen matched the card exactly; I followed the existing card style.
+- **Sorting stays "newest first" only**, shown as *N imóveis · Mais recentes primeiro*. The issue said "if inexpensive"; price/area/rating sorts belong to #12 together with filters, so I didn't add a picker now.
+- **Empty Search:** the message gets an *Adicionar imóvel* button, and the floating button hides so there is one call to action.
+- **Offline:** the list keeps showing the cached listings. A *Sem conexão* notice appears only after the
+  feed has come from the device cache for 2 s, so the normal cache-first moment of every load never flashes it.
+  - `ListingRepository.listings()` now returns a `ListingFeed(listings, fromCache)` (Firestore snapshot metadata).
+- **Live updates** come from the existing Firestore listener; verified on iOS by adding a listing from outside the app.
+- **Compose UI tests run on the iOS simulator** (`core/src/iosTest`, `runComposeUiTest`). Android host tests are plain
+  JVM without Robolectric, and adding Robolectric only for this wasn't worth it. Android is covered by the emulator E2E.
+- **Small fix outside scope:** the *Não conseguimos configurar sua conta* title was black on the dark theme
+  (no content color outside a Surface). Now uses `onSurface`.
+

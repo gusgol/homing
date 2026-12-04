@@ -315,4 +315,10 @@
     <string name="detail_label_condo">Condo fee</string>
     <string name="detail_label_iptu">Property tax (IPTU)</string>
     <string name="detail_label_area">Private area</string>
+    <string name="search_offline">You're offline. Showing the homes saved on this device; updates arrive when you're back.</string>
+    <string name="search_sorted_recent">Newest first</string>
+    <plurals name="search_listings_count">
+        <item quantity="one">%1$d home</item>
+        <item quantity="other">%1$d homes</item>
+    </plurals>
 </resources>

@@ -5,6 +5,7 @@ import com.gusgol.homing.core.domain.Outcome
 import com.gusgol.homing.core.domain.auth.AuthUser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
@@ -29,8 +30,13 @@ class FakeListingRepository : ListingRepository {
         store.value = store.value + (id to change(store.value.getValue(id)))
     }
 
-    override fun listings(searchId: String): Flow<List<Listing>> =
-        store.map { all -> all.values.filter { it.searchId == searchId }.sortedByDescending { it.createdAt } }
+    /** Simulates reading from the device cache only (offline). */
+    val fromCache = MutableStateFlow(false)
+
+    override fun listings(searchId: String): Flow<ListingFeed> =
+        combine(store, fromCache) { all, cached ->
+            ListingFeed(all.values.filter { it.searchId == searchId }.sortedByDescending { it.createdAt }, cached)
+        }
 
     override fun listing(
         searchId: String,

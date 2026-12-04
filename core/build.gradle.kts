@@ -71,6 +71,10 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
+        // Compose UI tests run on the iOS simulator (runComposeUiTest needs no Android device there).
+        iosTest.dependencies {
+            implementation(libs.compose.ui.test)
+        }
     }
 }
 

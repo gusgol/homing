@@ -324,4 +324,10 @@
     <string name="detail_label_condo">Condomínio</string>
     <string name="detail_label_iptu">IPTU</string>
     <string name="detail_label_area">Área privativa</string>
+    <string name="search_offline">Sem conexão. Mostrando os imóveis salvos neste aparelho; as novidades chegam quando voltar.</string>
+    <string name="search_sorted_recent">Mais recentes primeiro</string>
+    <plurals name="search_listings_count">
+        <item quantity="one">%1$d imóvel</item>
+        <item quantity="other">%1$d imóveis</item>
+    </plurals>
 </resources>

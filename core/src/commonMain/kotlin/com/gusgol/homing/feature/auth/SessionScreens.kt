@@ -74,6 +74,8 @@ fun ProfileSetupFailedScreen(
             Text(
                 text = stringResource(Res.string.profile_setup_failed_title),
                 style = MaterialTheme.typography.headlineMedium,
+                // Not inside a Surface, so the default content color would be black on the dark theme.
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )

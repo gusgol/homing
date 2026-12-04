@@ -15,6 +15,7 @@ import com.gusgol.homing.core.domain.listing.GeoPoint
 import com.gusgol.homing.core.domain.listing.IptuPeriod
 import com.gusgol.homing.core.domain.listing.Listing
 import com.gusgol.homing.core.domain.listing.ListingFacts
+import com.gusgol.homing.core.domain.listing.ListingFeed
 import com.gusgol.homing.core.domain.listing.ListingRepository
 import com.gusgol.homing.core.domain.listing.ListingSource
 import com.gusgol.homing.core.domain.listing.ListingType
@@ -48,12 +49,17 @@ internal class FirestoreListingRepository(
     private fun collection(searchId: String) =
         firestoreProvider().collection("searches").document(searchId).collection(LISTINGS)
 
-    override fun listings(searchId: String): Flow<List<Listing>> =
+    // Metadata changes too, so the feed says when it is back in sync after being offline.
+    override fun listings(searchId: String): Flow<ListingFeed> =
         collection(searchId)
             .orderBy("createdAt", Direction.DESCENDING)
-            .snapshots
-            .map { snapshot -> snapshot.documents.map { it.toListing(searchId) } }
-            .catch { throw DataException(it.toDataError(), it) }
+            .snapshots(includeMetadataChanges = true)
+            .map { snapshot ->
+                ListingFeed(
+                    snapshot.documents.map { it.toListing(searchId) },
+                    fromCache = snapshot.metadata.isFromCache,
+                )
+            }.catch { throw DataException(it.toDataError(), it) }
 
     override fun listing(
         searchId: String,

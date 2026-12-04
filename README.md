@@ -142,6 +142,12 @@ All tests including the iOS simulator (macOS only):
 ./gradlew allTests
 ```
 
+Compose UI tests (for example the Search list's loading, empty, populated, offline and error states) live in `core/src/iosTest` and run on the iOS simulator with `runComposeUiTest`, so they need no Android device:
+
+```bash
+./gradlew :core:iosSimulatorArm64Test
+```
+
 Architecture rules (module dependencies; package import rules run as `:core` tests). Both are explained in AGENTS.md §4:
 
 ```bash

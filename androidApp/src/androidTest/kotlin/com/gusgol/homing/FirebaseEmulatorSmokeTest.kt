@@ -194,7 +194,14 @@ class FirebaseEmulatorSmokeTest {
         assertNotNull(failed)
         assertEquals(ExtractionError.Unreachable, failed.extraction.error)
         assertEquals("https://listing.invalid/apto/1", failed.source.url)
-        assertEquals(listOf(id), listings.listings(searchId).first().map { it.id })
+        assertEquals(
+            listOf(id),
+            listings
+                .listings(searchId)
+                .first()
+                .listings
+                .map { it.id },
+        )
 
         // Manual entry is never blocked by a failed extraction.
         val facts = failed.facts.copy(title = "Apartamento 2 dormitórios", price = Money(85_000_000), bedrooms = 2)

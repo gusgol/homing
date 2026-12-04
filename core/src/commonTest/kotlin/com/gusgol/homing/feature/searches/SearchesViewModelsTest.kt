@@ -5,6 +5,9 @@ import com.gusgol.homing.core.domain.DataError
 import com.gusgol.homing.core.domain.FieldError
 import com.gusgol.homing.core.domain.auth.alice
 import com.gusgol.homing.core.domain.listing.FakeListingRepository
+import com.gusgol.homing.core.domain.listing.ListingFacts
+import com.gusgol.homing.core.domain.listing.ListingFeed
+import com.gusgol.homing.core.domain.listing.listing
 import com.gusgol.homing.core.domain.search.FakeSearchRepository
 import com.gusgol.homing.core.domain.search.search
 import com.gusgol.homing.ui.LoadState
@@ -14,17 +17,21 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -141,4 +148,65 @@ class SearchesViewModelsTest {
             advanceUntilIdle()
             assertEquals(LoadState.Ready(null), vm.state.value)
         }
+
+    @Test
+    fun workspaceListsExactlyTheSearchListingsAndFollowsLiveChanges() =
+        runTest(dispatcher) {
+            val listings = FakeListingRepository()
+            listings.seed(listing("a", searchId = "s1"), listing("other", searchId = "s2"))
+            val vm = SearchWorkspaceViewModel("s1", repository, listings)
+            observe(vm.listings)
+            advanceUntilIdle()
+            assertEquals(listOf("a"), ready(vm).listings.map { it.id })
+
+            // Another member adds one and edits the first: no reopening needed.
+            listings.seed(listing("b", searchId = "s1"))
+            listings.update("a") { it.copy(facts = ListingFacts(title = "Apartamento com varanda")) }
+            advanceUntilIdle()
+            assertEquals(setOf("a", "b"), ready(vm).listings.map { it.id }.toSet())
+            assertEquals(
+                "Apartamento com varanda",
+                ready(vm)
+                    .listings
+                    .first { it.id == "a" }
+                    .facts.title,
+            )
+        }
+
+    @Test
+    fun workspaceReportsOfflineOnlyAfterAGracePeriod() =
+        runTest(dispatcher) {
+            val listings = FakeListingRepository()
+            listings.seed(listing("a"))
+            listings.fromCache.value = true
+            val vm = SearchWorkspaceViewModel("s1", repository, listings)
+            observe(vm.listings)
+            runCurrent()
+            // The cached list shows right away, without a banner yet.
+            assertEquals(listOf("a"), ready(vm).listings.map { it.id })
+            assertFalse(ready(vm).fromCache)
+
+            advanceTimeBy(SearchWorkspaceViewModel.OFFLINE_GRACE + 1.milliseconds)
+            assertTrue(ready(vm).fromCache)
+
+            listings.fromCache.value = false
+            runCurrent()
+            assertFalse(ready(vm).fromCache)
+        }
+
+    @Test
+    fun workspaceDoesNotFlashOfflineWhenTheServerAnswersQuickly() =
+        runTest(dispatcher) {
+            val listings = FakeListingRepository()
+            listings.fromCache.value = true
+            val vm = SearchWorkspaceViewModel("s1", repository, listings)
+            observe(vm.listings)
+            runCurrent()
+            advanceTimeBy(500.milliseconds)
+            listings.fromCache.value = false
+            advanceUntilIdle()
+            assertFalse(ready(vm).fromCache)
+        }
+
+    private fun ready(vm: SearchWorkspaceViewModel) = assertIs<LoadState.Ready<ListingFeed>>(vm.listings.value).value
 }

@@ -9,7 +9,7 @@ import com.gusgol.homing.core.domain.DataException
 import com.gusgol.homing.core.domain.FieldError
 import com.gusgol.homing.core.domain.Outcome
 import com.gusgol.homing.core.domain.auth.AuthUser
-import com.gusgol.homing.core.domain.listing.Listing
+import com.gusgol.homing.core.domain.listing.ListingFeed
 import com.gusgol.homing.core.domain.listing.ListingRepository
 import com.gusgol.homing.core.domain.search.Search
 import com.gusgol.homing.core.domain.search.SearchRepository
@@ -17,6 +17,7 @@ import com.gusgol.homing.core.domain.search.SearchValidation
 import com.gusgol.homing.ui.LoadState
 import com.gusgol.homing.ui.retryableState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,8 +28,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 /** B1 "Suas buscas": the Searches the signed-in user belongs to. */
 class SearchesViewModel(
@@ -42,6 +45,7 @@ class SearchesViewModel(
 }
 
 /** A Search workspace. Missing (deleted, or access removed) is shown as its own state. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class SearchWorkspaceViewModel(
     searchId: String,
     repository: SearchRepository,
@@ -50,10 +54,26 @@ class SearchWorkspaceViewModel(
     private val retries = MutableStateFlow(0)
     val state: StateFlow<LoadState<Search?>> = retryableState(retries) { repository.search(searchId) }
 
-    /** The Search's listings, newest first (the full list and map views arrive with #9 and #10). */
-    val listings: StateFlow<LoadState<List<Listing>>> = retryableState(retries) { listingRepository.listings(searchId) }
+    /**
+     * The Search's listings, newest first, live. Being offline is only reported after [OFFLINE_GRACE], so
+     * the brief cache-first moment of every load doesn't flash a banner.
+     */
+    val listings: StateFlow<LoadState<ListingFeed>> =
+        retryableState(retries) {
+            listingRepository.listings(searchId).transformLatest { feed ->
+                if (feed.fromCache) {
+                    emit(feed.copy(fromCache = false))
+                    delay(OFFLINE_GRACE)
+                }
+                emit(feed)
+            }
+        }
 
     fun retry() = retries.update { it + 1 }
+
+    companion object {
+        val OFFLINE_GRACE = 2.seconds
+    }
 }
 
 data class SearchEditorUiState(

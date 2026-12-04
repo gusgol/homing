@@ -200,9 +200,15 @@ data class Listing(
     ): Boolean = source.capturedBy == uid || searchOwnerId == uid
 }
 
+/** A Search's listings, newest first, and whether they come only from this device's cache (offline). */
+data class ListingFeed(
+    val listings: List<Listing>,
+    val fromCache: Boolean = false,
+)
+
 interface ListingRepository {
     /** Listings of a Search, newest first. Fails with [com.gusgol.homing.core.domain.DataException]. */
-    fun listings(searchId: String): Flow<List<Listing>>
+    fun listings(searchId: String): Flow<ListingFeed>
 
     /** One listing, or null if it does not exist or the caller is not a member. */
     fun listing(
