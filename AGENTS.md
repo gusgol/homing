@@ -66,13 +66,14 @@ Current Gradle modules (see [ADR 0001](docs/adr/0001-firebase-kmp-integration.md
 |---|---|
 | `androidApp`, `iosApp` | Thin native shells and platform setup (Firebase app creation, config files) |
 | `:shared` | Composition root: wires `:core` interfaces to `:data:*` implementations; exports the iOS `Shared` framework |
-| `:core` | Firebase-free shared code, by package: `core.domain` (models, repository interfaces, use cases, validation — no Compose/Android/iOS), `core.designsystem` (theme, components), `navigation`, `feature.*` (UI + state per feature) |
+| `:core` | Firebase-free shared code, by package: `core.domain` (models, repository interfaces, use cases, validation — no Compose/Android/iOS), `navigation`, `feature.*` (UI + state per feature) |
+| `:core:designsystem` | `HomingTheme`: Material 3 colors, typography, shapes, bundled fonts, and tokens (spacing, motion, elevation), implementing [docs/design/design-system.md](docs/design/design-system.md) |
 | `:data:firebase` | Firebase adapters (GitLive) implementing `core.domain` interfaces |
 | `firebase/` | Security Rules and indexes; Cloud Functions will live in a separate backend folder (TypeScript unless justified) |
 
 ### Modularization rules
 
-These rules are enforced by the build. `./gradlew check` (and CI) runs `checkModuleDependencies` for module dependencies, and `:core`'s `ArchitectureTest` for package imports. Do not weaken either check to make a change pass; if a rule blocks a legitimate design, stop and ask, then update this section and the check together.
+These rules are enforced by the build. `./gradlew check` (and CI) runs `checkModuleDependencies` for module dependencies, and `:core`'s `ArchitectureTest` for package imports and theme usage. Do not weaken either check to make a change pass; if a rule blocks a legitimate design, stop and ask, then update this section and the check together.
 
 **Module kinds and allowed dependencies** (paths decide the kind):
 
@@ -80,9 +81,10 @@ These rules are enforced by the build. `./gradlew check` (and CI) runs `checkMod
 |---|---|---|
 | App shell | `:androidApp` (and the Xcode project) | `:shared` only |
 | Composition root | `:shared` | `:core*`, `:feature:*`, `:data:*` |
-| Core | `:core`, `:core:*` | other `:core*` only |
+| Design system | `:core:designsystem` | nothing in Homing (Compose and Material 3 only) |
+| Core | `:core`, other `:core:*` | `:core*`, including the design system |
 | Feature | `:feature:*` | `:core*` only — never another feature, never `:data:*` |
-| Data | `:data:*` | `:core*` only — never a feature or another data module |
+| Data | `:data:*` | `:core*` except the design system (data has no UI) — never a feature or another data module |
 
 - Every module must fit one kind. A module path that fits none fails the build until this table and the check are updated.
 - Provider SDKs live in exactly one data module each: `dev.gitlive:*` and `com.google.firebase:*` only in `:data:firebase`. The Gradle check enforces this too.
@@ -92,7 +94,7 @@ These rules are enforced by the build. `./gradlew check` (and CI) runs `checkMod
 **Package rules inside a module** (until code is split into modules, packages carry the same boundaries):
 
 - `core.domain` imports only Kotlin stdlib, kotlinx, and other `core.domain` code: no Compose, AndroidX, Android, iOS (`platform.*`), provider SDKs, or other Homing packages.
-- `core.designsystem` must not import `feature.*` or `navigation`.
+- Theme code lives only in `:core:designsystem`. Elsewhere: no `Color(0x…)` literals, `FontFamily(…)`, color schemes, or `MaterialTheme(…)` setup (see §7).
 - `feature.<x>` must not import any other `feature.<y>`. Cross-feature navigation goes through keys in `navigation`, never by importing another feature's screens or state.
 - Nothing in `:core` imports `com.gusgol.homing.data.*` or a provider SDK.
 
@@ -146,7 +148,21 @@ searches/{searchId}/listings/{listingId}/comments/{commentId}
 
 ## 7. UX, accessibility, and localization
 
-- Mobile-first, adaptive to screen size. Light and dark themes from the start.
+### Design system
+
+[docs/design/design-system.md](docs/design/design-system.md) is the canonical visual and voice spec: warm, calm, editorial — never a generic dashboard, aggressive portal, or chatbot. `:core:designsystem` implements it; the doc's "Implementation" table maps every token to code.
+
+- Wrap UI in `HomingTheme`. Read colors, type, and shapes from `MaterialTheme.colorScheme/typography/shapes`, and the rest from `HomingTheme.spacing/motion/extendedColors/extendedTypography`.
+- Never hard-code colors, fonts, or a theme outside `:core:designsystem` (enforced). Prefer tokens over raw `dp` for spacing and margins (`pageMargin` 20dp on phones, 8dp rhythm, `cardGap`); use `MaterialTheme.shapes` for corners.
+- Prices and metrics use `tabularNumbers()`; URLs and technical strings use `extendedTypography.monoSmall`.
+- Depth comes from tonal surfaces (`surface` → `surfaceContainerLowest` cards) plus `homingCardShadow`; no heavy shadows, blur/glassmorphism, or decorative stripes.
+- Motion uses `HomingTheme.motion` (state change 120ms, surface enter 240ms, exit 160ms); nothing flashy or bouncy.
+- Copy follows the spec's voice: natural, warm pt-BR, sentence case everywhere, and its terminology (*Busca*, *Imóvel*, *Participante*, *Condomínio*, *IPTU*, *Dormitórios*, *Suítes*, *Vagas*, *Área privativa*). Formats: `R$ 1.250.000`, `R$ 850/mês`, `112 m²`, `Atualizada há 2 horas`.
+- Changing a token: update the spec doc first, then the code and `ThemeTest`, in the same PR. New visual patterns not covered by the spec (or by its component sheets, once they are in `docs/design/components/`): ask first.
+
+### General
+
+- Mobile-first, adaptive to screen size (breakpoint 600dp: `HomingBreakpoints.Expanded`). Light and dark themes from the start.
 - Accessible semantics, scalable text, contrast, touch targets, screen-reader labels. Color is never the only carrier of status or rating.
 - Explicit loading, empty, offline, partial, and error states. No infinite spinners or silent failures.
 - Initial locale **pt-BR**, ready for English. All user-facing strings are resources. Locale-aware currency, number, and area formatting (R$, m²).

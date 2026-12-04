@@ -15,8 +15,10 @@ class ArchitectureTest {
     private val sources: List<SourceFile> =
         File("src")
             .walkTopDown()
-            .filter { it.isFile && it.extension == "kt" && "Test" !in it.parentFile.path.substringAfter("src/") }
-            .map(::SourceFile)
+            .filter {
+                it.isFile && it.extension == "kt" &&
+                    "Test" !in it.path.substringAfter("src/").substringBefore("/")
+            }.map(::SourceFile)
             .toList()
 
     @Test
@@ -33,17 +35,31 @@ class ArchitectureTest {
         assertNoViolations(
             sources
                 .filter { it.packageName.startsWith("$base.core.domain") }
-                .flatMap { file -> file.imports.filter { imp -> allowed.none(imp::startsWith) }.map { file to it } },
+                .flatMap { file ->
+                    file.imports.filter { imp -> allowed.none(imp::startsWith) }.map {
+                        file to
+                            "imports $it"
+                    }
+                },
         )
     }
 
     @Test
-    fun designSystemDoesNotImportFeaturesOrNavigation() {
-        val forbidden = listOf("$base.feature.", "$base.navigation.")
+    fun themeComesOnlyFromDesignSystemModule() {
+        // Colors, fonts, and MaterialTheme setup live in :core:designsystem (HomingTheme). Code here uses
+        // MaterialTheme.colorScheme / HomingTheme tokens instead of literals or its own theme.
+        val forbidden = listOf("Color(0x", "MaterialTheme(", "lightColorScheme(", "darkColorScheme(", "FontFamily(")
         assertNoViolations(
-            sources
-                .filter { it.packageName.startsWith("$base.core.designsystem") }
-                .flatMap { file -> file.imports.filter { imp -> forbidden.any(imp::startsWith) }.map { file to it } },
+            sources.flatMap { file ->
+                val packageMisplaced =
+                    listOfNotNull(
+                        "declares package ${file.packageName} (belongs in :core:designsystem)"
+                            .takeIf { file.packageName.startsWith("$base.core.designsystem") },
+                    )
+                val literals =
+                    file.code.flatMap { line -> forbidden.filter { it in line }.map { "uses $it (use theme tokens)" } }
+                (packageMisplaced + literals).map { file to it }
+            },
         )
     }
 
@@ -55,7 +71,7 @@ class ArchitectureTest {
                 .flatMap { (file, feature) ->
                     file.imports
                         .filter { imp -> featureOf(imp).let { it != null && it != feature } }
-                        .map { file to it }
+                        .map { file to "imports $it" }
                 },
         )
     }
@@ -65,7 +81,7 @@ class ArchitectureTest {
         val forbidden = listOf("$base.data.", "dev.gitlive.", "com.google.firebase.")
         assertNoViolations(
             sources.flatMap { file ->
-                file.imports.filter { imp -> forbidden.any(imp::startsWith) }.map { file to it }
+                file.imports.filter { imp -> forbidden.any(imp::startsWith) }.map { file to "imports $it" }
             },
         )
     }
@@ -81,7 +97,7 @@ class ArchitectureTest {
         if (violations.isNotEmpty()) {
             fail(
                 "Architecture rule violated (AGENTS.md §4):\n" +
-                    violations.joinToString("\n") { (file, imp) -> "  ${file.path} imports $imp" },
+                    violations.joinToString("\n") { (file, problem) -> "  ${file.path} $problem" },
             )
         }
     }
@@ -100,6 +116,15 @@ class ArchitectureTest {
                 }?.removePrefix("package ")
                 ?.trim()
                 .orEmpty()
+
+        /** Non-import, non-comment lines. */
+        val code: List<String> =
+            lines.filterNot { line ->
+                line.trimStart().let {
+                    it.startsWith("import ") || it.startsWith("//") || it.startsWith("*") ||
+                        it.startsWith("/*")
+                }
+            }
         val imports: List<String> =
             lines
                 .filter {

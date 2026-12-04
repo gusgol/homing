@@ -35,6 +35,7 @@ fun moduleKind(path: String): String? =
     when {
         path == ":androidApp" -> "app shell"
         path == ":shared" -> "composition root"
+        path == ":core:designsystem" -> "design system"
         path == ":core" || path.startsWith(":core:") -> "core"
         path.startsWith(":feature:") -> "feature"
         path.startsWith(":data:") -> "data"
@@ -45,10 +46,11 @@ fun moduleKind(path: String): String? =
 val allowedDependencyKinds: Map<String, Set<String>> =
     mapOf(
         "app shell" to setOf("composition root"),
-        "composition root" to setOf("core", "feature", "data"),
-        "core" to setOf("core"),
-        "feature" to setOf("core"),
+        "composition root" to setOf("core", "design system", "feature", "data"),
+        "core" to setOf("core", "design system"),
+        "feature" to setOf("core", "design system"),
         "data" to setOf("core"),
+        "design system" to emptySet(),
     )
 
 /** Provider SDK groups and the only module allowed to declare them. */

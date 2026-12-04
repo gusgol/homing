@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.app_name
@@ -35,7 +34,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(24.dp),
+                    .padding(horizontal = HomingTheme.spacing.pageMargin),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -48,7 +47,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 text = stringResource(Res.string.home_empty_body),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = HomingTheme.spacing.gutterSm),
             )
         }
     }

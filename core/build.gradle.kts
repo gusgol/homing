@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Firebase-free shared code: domain, design system, navigation, features.
+// Firebase-free shared code: domain, navigation, features. Theme lives in :core:designsystem.
 // Must not depend on :data:* modules (AGENTS.md §4). Its tests run on the JVM and the iOS simulator.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -44,6 +44,7 @@ kotlin {
             api(libs.compose.runtime)
             api(libs.compose.foundation)
             api(libs.compose.ui)
+            implementation(projects.core.designsystem)
             implementation(libs.compose.material3)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.ui.tooling.preview)

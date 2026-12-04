@@ -8,7 +8,8 @@ Contributors and coding agents: read [AGENTS.md](./AGENTS.md) first. It is the c
 
 | Path | What lives there |
 |---|---|
-| `core/` (`:core`) | Firebase-free shared code: domain interfaces, design system, navigation, features, string resources. Tests run on the JVM and the iOS simulator |
+| `core/` (`:core`) | Firebase-free shared code: domain interfaces, navigation, features, string resources. Tests run on the JVM and the iOS simulator |
+| `core/designsystem/` (`:core:designsystem`) | `HomingTheme`: colors, typography, shapes, fonts, tokens. Spec: [docs/design/design-system.md](./docs/design/design-system.md) |
 | `data/firebase/` (`:data:firebase`) | Firebase adapters (GitLive SDK) implementing `:core` interfaces. See [ADR 0001](./docs/adr/0001-firebase-kmp-integration.md) |
 | `shared/` (`:shared`) | Composition root; exports the iOS `Shared` framework |
 | `androidApp/` | Thin Android entry point. Flavors `dev` / `prod` |
