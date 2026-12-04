@@ -18,6 +18,10 @@ class NavKeySerializersTest {
                 SearchDestination("s1"),
                 SearchEditorDestination(),
                 SearchEditorDestination("s1"),
+                MembersDestination("s1"),
+                InviteMemberDestination("s1"),
+                JoinSearchDestination("s1", "0".repeat(64)),
+                OpenInviteDestination,
             )
 
         destinations.forEach { key ->

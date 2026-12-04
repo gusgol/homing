@@ -11,20 +11,13 @@ import dev.gitlive.firebase.firestore.BaseTimestamp
 import dev.gitlive.firebase.firestore.Direction
 import dev.gitlive.firebase.firestore.DocumentSnapshot
 import dev.gitlive.firebase.firestore.FirebaseFirestore
-import dev.gitlive.firebase.firestore.FirebaseFirestoreException
-import dev.gitlive.firebase.firestore.FirestoreExceptionCode
 import dev.gitlive.firebase.firestore.ServerTimestampBehavior
 import dev.gitlive.firebase.firestore.Timestamp
-import dev.gitlive.firebase.firestore.code
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** `searches/{searchId}` and `searches/{searchId}/members/{uid}`. Shape and rules: firebase/firestore.rules. */
@@ -79,36 +72,16 @@ internal class FirestoreSearchRepository(
                     NewMember.serializer(),
                     NewMember(uid = owner.uid, role = ROLE_OWNER, displayName = owner.displayName),
                 )
-        return write(batch::commit) { id }
+        return firestoreWrite(batch::commit) { id }
     }
 
     override suspend fun update(
         searchId: String,
         draft: SearchDraft,
     ): Outcome<Unit> =
-        write(
+        firestoreWrite(
             { searches.document(searchId).update(SearchEdit.serializer(), SearchEdit(draft.name, draft.description)) },
         ) {}
-
-    /**
-     * Firestore applies writes to the local cache at once and the listeners update immediately, but
-     * the call only returns once the server acknowledges. Offline that never happens, so after a short
-     * wait the write is reported as done and syncs later (the UI already shows it).
-     */
-    private suspend fun <T> write(
-        block: suspend () -> Unit,
-        result: () -> T,
-    ): Outcome<T> =
-        try {
-            withTimeout(WRITE_ACK_TIMEOUT) { block() }
-            Outcome.Success(result())
-        } catch (e: TimeoutCancellationException) {
-            Outcome.Success(result())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Outcome.Failure(e.toDataError())
-        }
 
     @Serializable
     internal data class SearchFields(
@@ -149,7 +122,6 @@ internal class FirestoreSearchRepository(
         const val SEARCHES = "searches"
         const val MEMBERS = "members"
         const val ROLE_OWNER = "owner"
-        val WRITE_ACK_TIMEOUT = 8.seconds
     }
 }
 
@@ -176,11 +148,3 @@ internal fun newDocumentId(): String =
     CharArray(20) {
         ID_ALPHABET[Random.nextInt(ID_ALPHABET.length)]
     }.concatToString()
-
-internal fun Throwable.toDataError(): DataError =
-    when ((this as? FirebaseFirestoreException)?.code) {
-        FirestoreExceptionCode.UNAVAILABLE, FirestoreExceptionCode.DEADLINE_EXCEEDED -> DataError.Offline
-        FirestoreExceptionCode.PERMISSION_DENIED, FirestoreExceptionCode.UNAUTHENTICATED -> DataError.PermissionDenied
-        FirestoreExceptionCode.NOT_FOUND -> DataError.NotFound
-        else -> DataError.Unknown
-    }

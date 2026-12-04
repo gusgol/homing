@@ -20,6 +20,17 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.gusgol.homing.invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>homing</string>
+			</array>
+		</dict>
+	</array>
 	<key>HomingFirebaseEmulatorHost</key>
 	<string>$(HOMING_FIREBASE_EMULATOR_HOST)</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

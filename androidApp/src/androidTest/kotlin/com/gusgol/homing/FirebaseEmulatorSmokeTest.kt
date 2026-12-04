@@ -7,10 +7,14 @@ import com.gusgol.homing.core.domain.auth.AuthResult
 import com.gusgol.homing.core.domain.auth.ProfileBootstrapResult
 import com.gusgol.homing.core.domain.auth.SessionValidity
 import com.gusgol.homing.core.domain.backend.BackendHealth
+import com.gusgol.homing.core.domain.search.InviteLink
+import com.gusgol.homing.core.domain.search.InviteToken
+import com.gusgol.homing.core.domain.search.MemberRole
 import com.gusgol.homing.core.domain.search.SearchDraft
 import com.gusgol.homing.data.firebase.FirebaseBackend
 import com.gusgol.homing.data.firebase.firebaseAuthRepository
 import com.gusgol.homing.data.firebase.firebaseBackendHealthCheck
+import com.gusgol.homing.data.firebase.firestoreMembershipRepository
 import com.gusgol.homing.data.firebase.firestoreSearchRepository
 import com.gusgol.homing.data.firebase.firestoreUserProfileRepository
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +27,7 @@ import org.junit.runner.RunWith
 import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 
@@ -35,6 +40,7 @@ class FirebaseEmulatorSmokeTest {
     private val auth by lazy { firebaseAuthRepository() }
     private val profiles by lazy { firestoreUserProfileRepository() }
     private val searches by lazy { firestoreSearchRepository() }
+    private val memberships by lazy { firestoreMembershipRepository() }
 
     @Before
     fun useEmulators() {
@@ -102,6 +108,54 @@ class FirebaseEmulatorSmokeTest {
         assertEquals(emptyList(), searches.searchesFor(bruno.uid).first())
         assertNull(searches.search(id).first())
         assertIs<Outcome.Failure>(searches.update(id, SearchDraft("Mine now", null)))
+        auth.signOut()
+    }
+
+    @Test
+    fun anInvitedAccountJoinsAndLosesAccessWhenRemoved() =
+        runTest(timeout = 90.seconds) { withContext(Dispatchers.Default) { invitationScenario() } }
+
+    private suspend fun invitationScenario() {
+        auth.signOut()
+        val password = "password-123"
+        val suffix = Random.nextInt(0, Int.MAX_VALUE)
+        val carolEmail = "carol-$suffix@example.test"
+        val ana = assertIs<AuthResult.Success>(auth.signUp("Ana", "ana-i-$suffix@example.test", password)).user
+        val id = assertIs<Outcome.Success<String>>(searches.create(ana, SearchDraft("Shared home", null))).value
+        val search = assertNotNull(searches.search(id).first { it != null })
+
+        val token = InviteToken.from(Random.nextBytes(InviteToken.BYTES))
+        assertEquals(Outcome.Success(Unit), memberships.invite(search, ana, carolEmail, token))
+        val link = assertNotNull(InviteLink.parse(InviteLink(id, token).format()))
+        assertEquals(listOf(carolEmail), memberships.invitations(id).first().map { it.email })
+
+        // Someone else with the link sees nothing and cannot join.
+        auth.signOut()
+        val dan = assertIs<AuthResult.Success>(auth.signUp("Dan", "dan-$suffix@example.test", password)).user
+        assertEquals(Outcome.Success(null), memberships.invitation(link))
+
+        // The invited account joins and then reads the Search.
+        auth.signOut()
+        val carol = assertIs<AuthResult.Success>(auth.signUp("Carol", carolEmail, password)).user
+        val invitation = assertNotNull(assertIs<Outcome.Success<*>>(memberships.invitation(link)).value)
+        assertIs<com.gusgol.homing.core.domain.search.Invitation>(invitation)
+        assertEquals(Outcome.Success(Unit), memberships.accept(invitation, carol))
+        assertEquals("Shared home", searches.search(id).first { it != null }?.name)
+        val members = memberships.members(id).first { it.size == 2 }
+        assertEquals(listOf(MemberRole.Owner, MemberRole.Member), members.map { it.role })
+        // A used invitation cannot be accepted a second time by another account.
+        auth.signOut()
+        assertIs<AuthResult.Success>(auth.signIn("dan-$suffix@example.test", password))
+        assertIs<Outcome.Failure>(memberships.accept(invitation, dan))
+
+        // The owner removes Carol; she loses access.
+        auth.signOut()
+        assertIs<AuthResult.Success>(auth.signIn("ana-i-$suffix@example.test", password))
+        assertEquals(Outcome.Success(Unit), memberships.removeMember(id, carol.uid))
+        auth.signOut()
+        assertIs<AuthResult.Success>(auth.signIn(carolEmail, password))
+        assertNull(searches.search(id).first())
+        assertEquals(emptyList(), searches.searchesFor(carol.uid).first())
         auth.signOut()
     }
 }

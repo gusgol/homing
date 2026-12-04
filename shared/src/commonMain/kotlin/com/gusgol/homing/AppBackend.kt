@@ -3,6 +3,7 @@ package com.gusgol.homing
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.data.firebase.FirebaseBackend
 import com.gusgol.homing.data.firebase.firebaseAuthRepository
+import com.gusgol.homing.data.firebase.firestoreMembershipRepository
 import com.gusgol.homing.data.firebase.firestoreSearchRepository
 import com.gusgol.homing.data.firebase.firestoreUserProfileRepository
 import kotlinx.coroutines.MainScope
@@ -29,6 +30,10 @@ object AppGraph {
                     scope = MainScope(),
                 ),
             searches = firestoreSearchRepository(),
+            memberships = firestoreMembershipRepository(),
         )
     }
 }
+
+/** Platform entry points pass every opened URL here; invite links are kept until a signed-in screen shows them. */
+fun openUrl(url: String): Boolean = AppGraph.dependencies.pendingInvites.open(url)

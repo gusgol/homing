@@ -57,6 +57,32 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid in get(searchPath(searchId)).data.memberIds;
     }
 
+    function isSearchOwner(searchId) {
+      return isSignedIn() && get(searchPath(searchId)).data.ownerId == request.auth.uid;
+    }
+
+    function invitationPath(searchId, invitationId) {
+      return /databases/$(database)/documents/searches/$(searchId)/invitations/$(invitationId);
+    }
+
+    function memberPath(searchId, uid) {
+      return /databases/$(database)/documents/searches/$(searchId)/members/$(uid);
+    }
+
+    // Invitations expire 7 days after creation (Invitation.INVITATION_TTL in the client).
+    function invitationOpen(invitation) {
+      return invitation.acceptedAt == null
+        && invitation.acceptedBy == null
+        && invitation.revokedAt == null
+        && request.time < invitation.createdAt + duration.value(7, 'd');
+    }
+
+    function callerEmail() {
+      return 'email' in request.auth.token && request.auth.token.email is string
+        ? request.auth.token.email.lower()
+        : null;
+    }
+
     match /searches/{searchId} {
       function validSearchText(data) {
         return data.name is string
@@ -84,13 +110,60 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && getAfter(/databases/$(database)/documents/searches/$(searchId)/members/$(request.auth.uid)).data.role == 'owner';
 
-      // Any member may rename the Search or change its description. Owner, members, and createdAt are
-      // changed only by membership operations (issue #5) or not at all.
-      allow update: if isSignedIn()
-        && request.auth.uid in resource.data.memberIds
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'updatedAt'])
-        && validSearchText(request.resource.data)
-        && request.resource.data.updatedAt == request.time;
+      // Any member may rename the Search or change its description.
+      function editsText() {
+        return request.auth.uid in resource.data.memberIds
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'updatedAt'])
+          && validSearchText(request.resource.data)
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      function changesOnlyMembers() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']);
+      }
+
+      function before() {
+        return resource.data.memberIds.toSet();
+      }
+
+      function after() {
+        return request.resource.data.memberIds.toSet();
+      }
+
+      // Joining (issue #5): the caller adds only themselves, in the same batch that marks a pending
+      // invitation of this Search as accepted by them and creates their members/{uid} document, which
+      // names the invitation. The invitation's own rules check the email and expiry.
+      function joins() {
+        let invitationId = getAfter(memberPath(searchId, request.auth.uid)).data.invitationId;
+        return changesOnlyMembers()
+          && !(request.auth.uid in resource.data.memberIds)
+          && after() == before().union([request.auth.uid].toSet())
+          && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+          && get(invitationPath(searchId, invitationId)).data.acceptedBy == null
+          && getAfter(invitationPath(searchId, invitationId)).data.acceptedBy == request.auth.uid;
+      }
+
+      // The owner removes exactly one other member. The owner can never be removed (last-owner
+      // protection; ownership transfer is not supported yet).
+      function ownerRemovesMember() {
+        return changesOnlyMembers()
+          && resource.data.ownerId == request.auth.uid
+          && after().difference(before()).size() == 0
+          && before().difference(after()).size() == 1
+          && resource.data.ownerId in request.resource.data.memberIds
+          && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1;
+      }
+
+      // A member other than the owner leaves.
+      function leaves() {
+        return changesOnlyMembers()
+          && request.auth.uid != resource.data.ownerId
+          && request.auth.uid in resource.data.memberIds
+          && after() == before().difference([request.auth.uid].toSet())
+          && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1;
+      }
+
+      allow update: if isSignedIn() && (editsText() || joins() || ownerRemovesMember() || leaves());
 
       // Deleting a Search must cascade to listings, comments, and images on the backend (issue #13).
       allow delete: if false;
@@ -98,19 +171,96 @@ service cloud.firestore {
       match /members/{memberId} {
         allow read: if isSearchMember(searchId);
 
-        // Only the owner's own membership, written in the same batch that creates the Search.
+        function ownerBootstrap() {
+          return !exists(searchPath(searchId))
+            && getAfter(searchPath(searchId)).data.ownerId == request.auth.uid
+            && request.resource.data.keys().hasAll(['uid', 'role', 'displayName', 'joinedAt'])
+            && request.resource.data.keys().hasOnly(['uid', 'role', 'displayName', 'joinedAt'])
+            && request.resource.data.role == 'owner';
+        }
+
+        // Joining with an invitation of this Search that was pending and is accepted by the caller in
+        // this same batch (see joins() on the Search).
+        function joinsWithInvitation() {
+          let invitationId = request.resource.data.invitationId;
+          return exists(searchPath(searchId))
+            && request.resource.data.keys().hasAll(['uid', 'role', 'displayName', 'joinedAt', 'invitationId'])
+            && request.resource.data.keys().hasOnly(['uid', 'role', 'displayName', 'joinedAt', 'invitationId'])
+            && request.resource.data.role == 'member'
+            && invitationId is string
+            && get(invitationPath(searchId, invitationId)).data.acceptedBy == null
+            && getAfter(invitationPath(searchId, invitationId)).data.acceptedBy == request.auth.uid
+            && request.auth.uid in getAfter(searchPath(searchId)).data.memberIds;
+        }
+
         allow create: if isSignedIn()
           && memberId == request.auth.uid
-          && !exists(searchPath(searchId))
-          && getAfter(searchPath(searchId)).data.ownerId == request.auth.uid
-          && request.resource.data.keys().hasAll(['uid', 'role', 'displayName', 'joinedAt'])
-          && request.resource.data.keys().hasOnly(['uid', 'role', 'displayName', 'joinedAt'])
           && request.resource.data.uid == memberId
-          && request.resource.data.role == 'owner'
           && nullOrStringUpTo(request.resource.data.displayName, 100)
-          && request.resource.data.joinedAt == request.time;
+          && request.resource.data.joinedAt == request.time
+          && (ownerBootstrap() || joinsWithInvitation());
 
-        allow update, delete: if false;
+        allow update: if false;
+
+        // Removed by the owner or by the member leaving, together with the memberIds update.
+        allow delete: if isSignedIn()
+          && resource.data.role != 'owner'
+          && (isSearchOwner(searchId) || memberId == request.auth.uid)
+          && !(memberId in getAfter(searchPath(searchId)).data.memberIds);
+      }
+
+      // Invitations (issue #5). The document id is the SHA-256 of a random token carried only by the
+      // invite link, so the database never stores a usable secret. Only the owner creates, lists, and
+      // revokes; only the invited account (matching email) can read one by id and accept it.
+      match /invitations/{invitationId} {
+        function invitationKeys() {
+          return ['email', 'role', 'searchName', 'invitedBy', 'invitedByName', 'createdAt',
+            'acceptedBy', 'acceptedAt', 'revokedAt'];
+        }
+
+        allow get: if isSignedIn()
+          && (isSearchOwner(searchId) || resource.data.email == callerEmail());
+        allow list: if isSearchOwner(searchId);
+
+        allow create: if isSearchOwner(searchId)
+          && invitationId.matches('^[0-9a-f]{64}$')
+          && request.resource.data.keys().hasAll(invitationKeys())
+          && request.resource.data.keys().hasOnly(invitationKeys())
+          && request.resource.data.email is string
+          && request.resource.data.email.size() <= 254
+          && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+$')
+          && request.resource.data.email == request.resource.data.email.lower()
+          && request.resource.data.email != callerEmail()
+          && request.resource.data.role == 'member'
+          && request.resource.data.searchName == get(searchPath(searchId)).data.name
+          && request.resource.data.invitedBy == request.auth.uid
+          && nullOrStringUpTo(request.resource.data.invitedByName, 100)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.acceptedBy == null
+          && request.resource.data.acceptedAt == null
+          && request.resource.data.revokedAt == null;
+
+        function revokes() {
+          return isSearchOwner(searchId)
+            && invitationOpen(resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
+            && request.resource.data.revokedAt == request.time;
+        }
+
+        // Accepted by the invited account, in the batch that adds them to memberIds and creates their
+        // members/{uid} document.
+        function accepts() {
+          return invitationOpen(resource.data)
+            && resource.data.email == callerEmail()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acceptedBy', 'acceptedAt'])
+            && request.resource.data.acceptedBy == request.auth.uid
+            && request.resource.data.acceptedAt == request.time
+            && request.auth.uid in getAfter(searchPath(searchId)).data.memberIds
+            && getAfter(memberPath(searchId, request.auth.uid)).data.invitationId == invitationId;
+        }
+
+        allow update: if isSignedIn() && (revokes() || accepts());
+        allow delete: if false;
       }
     }
 

@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -50,6 +51,8 @@ import com.gusgol.homing.resources.searches_greeting_evening
 import com.gusgol.homing.resources.searches_greeting_evening_plain
 import com.gusgol.homing.resources.searches_greeting_morning
 import com.gusgol.homing.resources.searches_greeting_morning_plain
+import com.gusgol.homing.resources.searches_invite_prompt
+import com.gusgol.homing.resources.searches_open_invite
 import com.gusgol.homing.resources.searches_subtitle
 import com.gusgol.homing.resources.searches_title
 import com.gusgol.homing.ui.LoadState
@@ -76,6 +79,7 @@ fun SearchesScreen(
     viewModel: SearchesViewModel,
     onOpenSearch: (String) -> Unit,
     onCreateSearch: () -> Unit,
+    onOpenInvite: () -> Unit,
     modifier: Modifier = Modifier,
     clock: Clock = Clock.System,
 ) {
@@ -86,6 +90,7 @@ fun SearchesScreen(
         now = remember(state) { clock.now() },
         onOpenSearch = onOpenSearch,
         onCreateSearch = onCreateSearch,
+        onOpenInvite = onOpenInvite,
         onRetry = viewModel::retry,
         modifier = modifier,
     )
@@ -98,6 +103,7 @@ internal fun SearchesContent(
     now: Instant,
     onOpenSearch: (String) -> Unit,
     onCreateSearch: () -> Unit,
+    onOpenInvite: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -127,7 +133,7 @@ internal fun SearchesContent(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(modifier = Modifier.widthIn(max = ContentMaxWidth).fillMaxSize()) {
-                SearchesHeader(displayName = displayName, now = now)
+                SearchesHeader(displayName = displayName, now = now, onOpenInvite = onOpenInvite)
                 when (state) {
                     LoadState.Loading -> {
                         LoadingContent()
@@ -172,6 +178,7 @@ internal fun SearchesContent(
 private fun SearchesHeader(
     displayName: String?,
     now: Instant,
+    onOpenInvite: () -> Unit,
 ) {
     val spacing = HomingTheme.spacing
     Column(modifier = Modifier.padding(horizontal = spacing.pageMargin, vertical = spacing.gutterMd)) {
@@ -192,6 +199,16 @@ private fun SearchesHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = spacing.gutterXs),
         )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(Res.string.searches_invite_prompt),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = onOpenInvite) {
+                Text(stringResource(Res.string.searches_open_invite), style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
 }
 

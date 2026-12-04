@@ -11,7 +11,10 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -24,6 +27,9 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.domain.auth.AuthSession
 import com.gusgol.homing.core.domain.auth.AuthUser
+import com.gusgol.homing.core.domain.search.InviteLink
+import com.gusgol.homing.core.domain.search.InviteToken
+import com.gusgol.homing.core.domain.search.MembershipRepository
 import com.gusgol.homing.core.domain.search.SearchRepository
 import com.gusgol.homing.feature.auth.ResetPasswordScreen
 import com.gusgol.homing.feature.auth.ResetPasswordViewModel
@@ -32,6 +38,14 @@ import com.gusgol.homing.feature.auth.SignInViewModel
 import com.gusgol.homing.feature.auth.SignUpScreen
 import com.gusgol.homing.feature.auth.SignUpViewModel
 import com.gusgol.homing.feature.auth.WelcomeScreen
+import com.gusgol.homing.feature.members.InviteMemberScreen
+import com.gusgol.homing.feature.members.InviteMemberViewModel
+import com.gusgol.homing.feature.members.JoinSearchScreen
+import com.gusgol.homing.feature.members.JoinSearchViewModel
+import com.gusgol.homing.feature.members.MembersScreen
+import com.gusgol.homing.feature.members.MembersViewModel
+import com.gusgol.homing.feature.members.OpenInviteScreen
+import com.gusgol.homing.feature.members.OpenInviteViewModel
 import com.gusgol.homing.feature.profile.ProfileScreen
 import com.gusgol.homing.feature.searches.SearchEditorScreen
 import com.gusgol.homing.feature.searches.SearchEditorViewModel
@@ -39,6 +53,7 @@ import com.gusgol.homing.feature.searches.SearchWorkspaceScreen
 import com.gusgol.homing.feature.searches.SearchWorkspaceViewModel
 import com.gusgol.homing.feature.searches.SearchesScreen
 import com.gusgol.homing.feature.searches.SearchesViewModel
+import com.gusgol.homing.platform.secureRandomBytes
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.nav_profile
 import com.gusgol.homing.resources.nav_searches
@@ -84,6 +99,27 @@ data class SearchEditorDestination(
     val searchId: String? = null,
 ) : NavKey
 
+/** People in a Search; the owner manages invitations here. */
+@Serializable
+data class MembersDestination(
+    val searchId: String,
+) : NavKey
+
+@Serializable
+data class InviteMemberDestination(
+    val searchId: String,
+) : NavKey
+
+/** An invitation opened from a link (deep link or pasted). */
+@Serializable
+data class JoinSearchDestination(
+    val searchId: String,
+    val token: String,
+) : NavKey
+
+@Serializable
+data object OpenInviteDestination : NavKey
+
 /** Tabs of the signed-in bottom bar, in order. */
 internal val topLevelDestinations: List<NavKey> = listOf(SearchesDestination, ProfileDestination)
 
@@ -102,6 +138,10 @@ internal val navKeySerializers =
             subclass(ProfileDestination::class, ProfileDestination.serializer())
             subclass(SearchDestination::class, SearchDestination.serializer())
             subclass(SearchEditorDestination::class, SearchEditorDestination.serializer())
+            subclass(MembersDestination::class, MembersDestination.serializer())
+            subclass(InviteMemberDestination::class, InviteMemberDestination.serializer())
+            subclass(JoinSearchDestination::class, JoinSearchDestination.serializer())
+            subclass(OpenInviteDestination::class, OpenInviteDestination.serializer())
         }
     }
 
@@ -176,14 +216,30 @@ internal fun NavBackStack<NavKey>.selectTab(tab: NavKey) {
     add(tab)
 }
 
+/** Opens the Search after joining, on top of the Searches tab, so back returns to the list. */
+private fun NavBackStack<NavKey>.openJoinedSearch(searchId: String) {
+    clear()
+    add(SearchesDestination)
+    add(SearchDestination(searchId))
+}
+
 @Composable
 fun SignedInNavHost(
     user: AuthUser,
     searches: SearchRepository,
+    memberships: MembershipRepository,
+    pendingInvites: PendingInvites,
     onSignOut: () -> Unit,
 ) {
     val backStack = rememberNavBackStack(navSavedStateConfiguration, SearchesDestination)
     val current = backStack.lastOrNull()
+    val pendingInvite by pendingInvites.link.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingInvite) {
+        pendingInvite?.let { link ->
+            backStack.add(JoinSearchDestination(link.searchId, link.token.value))
+            pendingInvites.consume(link)
+        }
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         // Each screen handles the status bar and keyboard itself.
@@ -210,6 +266,7 @@ fun SignedInNavHost(
                             viewModel = viewModel { SearchesViewModel(user, searches) },
                             onOpenSearch = { id -> backStack.add(SearchDestination(id)) },
                             onCreateSearch = { backStack.add(SearchEditorDestination()) },
+                            onOpenInvite = { backStack.add(OpenInviteDestination) },
                         )
                     }
                     entry<ProfileDestination> {
@@ -220,6 +277,7 @@ fun SignedInNavHost(
                             viewModel = viewModel { SearchWorkspaceViewModel(key.searchId, searches) },
                             onBack = { backStack.back() },
                             onEdit = { backStack.add(SearchEditorDestination(key.searchId)) },
+                            onMembers = { backStack.add(MembersDestination(key.searchId)) },
                         )
                     }
                     entry<SearchEditorDestination> { key ->
@@ -231,6 +289,53 @@ fun SignedInNavHost(
                                 // A new Search opens right away; an edit returns to where it started.
                                 if (created) backStack.add(SearchDestination(id))
                             },
+                        )
+                    }
+                    entry<MembersDestination> { key ->
+                        MembersScreen(
+                            viewModel = viewModel { MembersViewModel(user, key.searchId, searches, memberships) },
+                            onBack = { backStack.back() },
+                            onInvite = { backStack.add(InviteMemberDestination(key.searchId)) },
+                            onLeft = { backStack.selectTab(SearchesDestination) },
+                        )
+                    }
+                    entry<InviteMemberDestination> { key ->
+                        InviteMemberScreen(
+                            viewModel =
+                                viewModel {
+                                    InviteMemberViewModel(
+                                        user,
+                                        key.searchId,
+                                        searches,
+                                        memberships,
+                                        ::secureRandomBytes,
+                                    )
+                                },
+                            onBack = { backStack.back() },
+                        )
+                    }
+                    entry<OpenInviteDestination> {
+                        OpenInviteScreen(
+                            viewModel = viewModel { OpenInviteViewModel() },
+                            onBack = { backStack.back() },
+                            onOpen = { link ->
+                                backStack.back()
+                                backStack.add(JoinSearchDestination(link.searchId, link.token.value))
+                            },
+                        )
+                    }
+                    entry<JoinSearchDestination> { key ->
+                        JoinSearchScreen(
+                            viewModel =
+                                viewModel {
+                                    JoinSearchViewModel(
+                                        user,
+                                        InviteLink(key.searchId, InviteToken(key.token)),
+                                        memberships,
+                                    )
+                                },
+                            onJoined = backStack::openJoinedSearch,
+                            onClose = { backStack.selectTab(SearchesDestination) },
                         )
                     }
                 },

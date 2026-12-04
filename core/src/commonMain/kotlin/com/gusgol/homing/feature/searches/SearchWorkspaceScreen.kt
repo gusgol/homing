@@ -30,6 +30,7 @@ import com.gusgol.homing.resources.search_edit
 import com.gusgol.homing.resources.search_empty_body
 import com.gusgol.homing.resources.search_empty_title
 import com.gusgol.homing.resources.search_error_title
+import com.gusgol.homing.resources.search_members
 import com.gusgol.homing.resources.search_missing_body
 import com.gusgol.homing.resources.search_missing_title
 import com.gusgol.homing.resources.search_more_options
@@ -46,6 +47,7 @@ fun SearchWorkspaceScreen(
     viewModel: SearchWorkspaceViewModel,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onMembers: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -53,6 +55,7 @@ fun SearchWorkspaceScreen(
         state = state,
         onBack = onBack,
         onEdit = onEdit,
+        onMembers = onMembers,
         onRetry = viewModel::retry,
         modifier = modifier,
     )
@@ -64,6 +67,7 @@ internal fun SearchWorkspaceContent(
     state: LoadState<Search?>,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onMembers: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,7 +105,14 @@ internal fun SearchWorkspaceContent(
                         }
                     }
                 },
-                actions = { if (search != null) SearchMenu(onEdit = onEdit) },
+                actions = {
+                    if (search != null) {
+                        IconButton(onClick = onMembers) {
+                            Icon(HomingIcons.Group, contentDescription = stringResource(Res.string.search_members))
+                        }
+                        SearchMenu(onEdit = onEdit, onMembers = onMembers)
+                    }
+                },
             )
         },
     ) { padding ->
@@ -136,7 +147,10 @@ internal fun SearchWorkspaceContent(
 }
 
 @Composable
-private fun SearchMenu(onEdit: () -> Unit) {
+private fun SearchMenu(
+    onEdit: () -> Unit,
+    onMembers: () -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     IconButton(onClick = { expanded = true }) {
         Icon(HomingIcons.MoreVert, contentDescription = stringResource(Res.string.search_more_options))
@@ -148,6 +162,14 @@ private fun SearchMenu(onEdit: () -> Unit) {
             onClick = {
                 expanded = false
                 onEdit()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(Res.string.search_members)) },
+            leadingIcon = { Icon(HomingIcons.Group, contentDescription = null) },
+            onClick = {
+                expanded = false
+                onMembers()
             },
         )
     }

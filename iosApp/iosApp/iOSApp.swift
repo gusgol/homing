@@ -15,6 +15,8 @@ struct iOSApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                // Invite links (homing://invite?...); the shared code ignores anything else.
+                .onOpenURL { url in _ = AppBackendKt.openUrl(url: url.absoluteString) }
         }
     }
 }

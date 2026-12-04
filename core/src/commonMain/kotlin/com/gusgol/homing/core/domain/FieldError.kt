@@ -7,4 +7,10 @@ enum class FieldError {
     PasswordTooShort,
     PasswordsDoNotMatch,
     TooLong,
+
+    /** Inviting your own email address. */
+    OwnEmail,
+
+    /** Text that holds no valid Homing invite link. */
+    InvalidInviteLink,
 }
