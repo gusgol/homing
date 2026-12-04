@@ -1,0 +1,26 @@
+# Decisions log (backlog run 04–14)
+
+Decisions made on the product owner's behalf while working through the backlog in one run, following the
+recommended option whenever a question came up. Each entry: the decision, why, and how to revisit it.
+Foundational decisions also get an ADR in `docs/adr/`; this log links to them.
+
+## Run setup (2026-12-04)
+
+- **Git flow:** one branch per issue, validated, then fast-forwarded into `main` and pushed. Issues are
+  closed with a completion-report comment. (AGENTS.md asks for a PR per issue; the owner asked for a
+  single uninterrupted run, so PR review is skipped. Revisit: open PRs again for normal work.)
+- **Firebase deploys:** rules, indexes, and functions are deployed to `gusgol-homing-dev` as each issue
+  needs them. No other project is touched (prod does not exist yet).
+- **Blaze-only work:** Cloud Functions need the Blaze plan, which is a billing change the owner must make.
+  Until then functions are built and tested on the emulators and their deploy is recorded as blocked.
+- **AI extraction provider:** Gemini via Vertex AI, called only from Cloud Functions with the project's
+  service account (no API key in the client or the repo).
+- **Maps:** Google Maps on Android (key supplied by the owner, never committed), Apple MapKit on iOS
+  (no key).
+- **Test accounts:** created in the dev project only, listed below so they can be deleted later.
+
+### Test accounts in gusgol-homing-dev
+
+| Email | Created for |
+|---|---|
+| homing-e2e-20261204000607@example.com | #3 real-project smoke test |

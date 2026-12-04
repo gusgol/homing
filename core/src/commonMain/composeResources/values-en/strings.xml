@@ -7,7 +7,7 @@
 
     <string name="session_loading">Loading your account</string>
     <string name="session_expired">Your session has expired. Sign in again to continue.</string>
-    <string name="profile_setup_failed_title">We couldn\'t set up your account</string>
+    <string name="profile_setup_failed_title">We couldn’t set up your account</string>
     <string name="profile_setup_failed_body">Check your connection and try again. Your data is safe.</string>
     <string name="profile_setup_retry">Try again</string>
 
@@ -27,7 +27,7 @@
     <string name="sign_in_body">Open your shared searches and pick up where you left off.</string>
     <string name="sign_in_forgot_password">Forgot my password</string>
     <string name="sign_in_submit">Sign in</string>
-    <string name="sign_in_no_account">Don\'t have an account?</string>
+    <string name="sign_in_no_account">Don’t have an account?</string>
     <string name="sign_in_create_account">Create account</string>
 
     <string name="sign_up_title">Create your account</string>
@@ -42,7 +42,7 @@
     <string name="sign_up_sign_in">Sign in</string>
 
     <string name="reset_title">Reset password</string>
-    <string name="reset_body">Enter your account email. We\'ll send you a link to choose a new password.</string>
+    <string name="reset_body">Enter your account email. We’ll send you a link to choose a new password.</string>
     <string name="reset_submit">Send reset link</string>
     <string name="reset_sent">If there is an account with this email, the link will arrive in a few minutes. Check your spam folder too.</string>
     <string name="reset_remembered">Remembered your password?</string>
@@ -50,7 +50,7 @@
     <string name="field_error_required">Fill in this field.</string>
     <string name="field_error_invalid_email">Check the email. It should look like name@domain.com.</string>
     <string name="field_error_password_too_short">The password needs at least 8 characters.</string>
-    <string name="field_error_passwords_do_not_match">The passwords don\'t match.</string>
+    <string name="field_error_passwords_do_not_match">The passwords don’t match.</string>
     <string name="field_error_too_long">This text is too long.</string>
 
     <string name="auth_error_invalid_credentials">Incorrect email or password.</string>
