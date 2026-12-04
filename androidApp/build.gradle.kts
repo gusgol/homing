@@ -1,7 +1,11 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.google.services)
 }
+
+// Point debug builds at the local Firebase Emulator Suite: ./gradlew ... -Phoming.firebase.emulator=true
+val useFirebaseEmulator = providers.gradleProperty("homing.firebase.emulator").orNull == "true"
 
 android {
     namespace = "com.gusgol.homing"
@@ -31,6 +35,22 @@ android {
                 .toInt()
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // 10.0.2.2 is the host machine as seen from the Android emulator.
+        buildConfigField("String", "FIREBASE_EMULATOR_HOST", if (useFirebaseEmulator) "\"10.0.2.2\"" else "null")
+    }
+
+    // One Firebase project per environment. Each flavor needs src/<flavor>/google-services.json (gitignored).
+    flavorDimensions += "env"
+    productFlavors {
+        create("dev") {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+        }
+        create("prod") {
+            // No prod Firebase project yet (tracked with the release work in #14).
+            dimension = "env"
+        }
     }
 
     buildTypes {
@@ -48,6 +68,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -55,4 +76,9 @@ dependencies {
     implementation(projects.shared)
     implementation(libs.androidx.activity.compose)
     debugImplementation(libs.compose.ui.tooling)
+
+    androidTestImplementation(libs.kotlin.test)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

@@ -29,14 +29,17 @@ jobs:
         with:
           validate-wrappers: true
 
+      - name: Placeholder Firebase config
+        run: ./scripts/ci/write-placeholder-firebase-config.sh
+
       - name: Formatting (ktlint)
         run: ./gradlew spotlessCheck
 
       - name: Common tests (JVM host)
-        run: ./gradlew :shared:testAndroidHostTest
+        run: ./gradlew :core:testAndroidHostTest :data:firebase:testAndroidHostTest
 
       - name: Android Lint
-        run: ./gradlew :androidApp:lintDebug
+        run: ./gradlew :androidApp:lintDevDebug
 
       - name: Android debug build
-        run: ./gradlew :androidApp:assembleDebug
+        run: ./gradlew :androidApp:assembleDevDebug

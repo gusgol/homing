@@ -60,19 +60,17 @@ These are product rules. Changing any of them requires an explicit product decis
 
 Pragmatic, feature-oriented, layered. Do not create a module per class or empty modules to match a diagram.
 
-Logical boundaries (physical Gradle modules evolve with real need):
+Current Gradle modules (see [ADR 0001](docs/adr/0001-firebase-kmp-integration.md) for why Firebase is isolated):
 
-| Boundary | Responsibility |
+| Module | Responsibility |
 |---|---|
-| app (Android/iOS entry points) | Thin native shells, lifecycle, composition root, dependency wiring |
-| shared UI shell | Navigation host, theme, top-level screens |
-| core/designsystem | Theme, typography, reusable components, icons, spacing |
-| core/domain | Models, repository interfaces, use cases, validation. No Firebase, Compose, Android, or iOS |
-| core/data | Repository implementations, Firebase adapters, network, serialization, caching |
-| feature/* | auth, searches, capture, listing, map — UI + state for one feature |
-| backend | Cloud Functions, Security Rules, indexes (independently deployable; TypeScript unless justified) |
+| `androidApp`, `iosApp` | Thin native shells and platform setup (Firebase app creation, config files) |
+| `:shared` | Composition root: wires `:core` interfaces to `:data:*` implementations; exports the iOS `Shared` framework |
+| `:core` | Firebase-free shared code, by package: `core.domain` (models, repository interfaces, use cases, validation — no Compose/Android/iOS), `core.designsystem` (theme, components), `navigation`, `feature.*` (UI + state per feature) |
+| `:data:firebase` | Firebase adapters (GitLive) implementing `core.domain` interfaces |
+| `firebase/` | Security Rules and indexes; Cloud Functions will live in a separate backend folder (TypeScript unless justified) |
 
-Start with packages inside the shared module; extract a Gradle module when ownership, build time, or dependency enforcement justifies it.
+Add a module only when ownership, build time, or a dependency boundary justifies it (as with `:data:firebase`). Otherwise prefer packages inside an existing module. `:core` must never depend on a `:data:*` module.
 
 **Dependency direction**
 
@@ -88,7 +86,9 @@ Provider SDK types (Firestore snapshots, `FirebaseUser`, provider exceptions, AI
 
 - Auth for identity; Firestore for Searches, membership, listings, ratings, comments, status; Storage for user-submitted images; Cloud Functions for privileged work and extraction orchestration.
 - App Check, Security Rules, indexes, and emulator tests are part of the product, not post-launch cleanup.
-- The Firebase KMP SDK choice (e.g. GitLive, which is community-maintained, not an official Google SDK) must be evaluated against required APIs and recorded in an ADR before features build on it. Missing or immature capabilities go behind a native adapter or a callable backend endpoint.
+- The Firebase KMP SDK is GitLive (community-maintained, not an official Google SDK), recorded in [ADR 0001](docs/adr/0001-firebase-kmp-integration.md) with its coverage gaps (e.g. App Check needs a native adapter). Missing or immature capabilities go behind a native adapter or a callable backend endpoint.
+- Firebase SDK types stay inside `:data:firebase`: expose domain interfaces or plain Kotlin, keep SDK-typed classes `internal`.
+- Environments: local = Emulator Suite, dev = `gusgol-homing-dev`, prod = not yet created. Client config files are gitignored; see README.
 - Privileged credentials (Admin SDK, service accounts, AI provider keys) never ship in the client.
 
 Initial Firestore shape (a proposal; validate and record in an ADR before implementing):

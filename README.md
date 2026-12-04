@@ -1,74 +1,109 @@
 # Homing
 
-Homing helps a household collect property listings from portals, agency sites, social media, and messages, organize them into shared Searches, and evaluate them together. Android and iOS, built with Kotlin Multiplatform and Compose Multiplatform.
+Homing helps a household collect property listings from portals, agency sites, social media, and messages, organize them into shared Searches, and evaluate them together. Android and iOS, built with Kotlin Multiplatform and Compose Multiplatform, backed by Firebase.
 
-Contributors and coding agents: read [AGENTS.md](./AGENTS.md) first. It is the canonical engineering playbook.
+Contributors and coding agents: read [AGENTS.md](./AGENTS.md) first. It is the canonical engineering playbook. Architecture decisions live in [docs/adr](./docs/adr).
 
 ## Project layout
 
 | Path | What lives there |
 |---|---|
-| `shared/` | KMP library: shared Compose UI, navigation, theme, features. `commonMain`, `iosMain`, `commonTest` |
-| `androidApp/` | Thin Android entry point (`MainActivity`) |
-| `iosApp/` | Thin iOS entry point (SwiftUI shell hosting the shared UI) and Xcode project |
+| `core/` (`:core`) | Firebase-free shared code: domain interfaces, design system, navigation, features, string resources. Tests run on the JVM and the iOS simulator |
+| `data/firebase/` (`:data:firebase`) | Firebase adapters (GitLive SDK) implementing `:core` interfaces. See [ADR 0001](./docs/adr/0001-firebase-kmp-integration.md) |
+| `shared/` (`:shared`) | Composition root; exports the iOS `Shared` framework |
+| `androidApp/` | Thin Android entry point. Flavors `dev` / `prod` |
+| `iosApp/` | Thin SwiftUI entry point and Xcode project. Configs `Debug` (dev) / `Release` (prod) |
+| `firebase/`, `firebase.json` | Security Rules, indexes, Emulator Suite config |
 | `gradle/libs.versions.toml` | Every dependency and plugin version |
-
-Inside `shared/src/commonMain/kotlin/com/gusgol/homing/` code is grouped by feature (`feature/…`), shared building blocks (`core/…`), and the navigation shell (`navigation/`).
 
 ## Prerequisites
 
 - **JDK 17 or newer** on `PATH` / `JAVA_HOME`.
-- **Android SDK** with an API 37 platform. Android Studio installs it; AGP downloads the exact `compileSdk` platform (37.2) on first build if licenses are accepted.
-- **Xcode 27+** with an iOS simulator runtime (macOS only; needed for iOS builds).
-- No global Gradle install: use the included `./gradlew` wrapper.
+- **Android SDK** with an API 37 platform. AGP downloads the exact `compileSdk` platform (37.2) on first build if licenses are accepted.
+- **Xcode 27+** with an iOS simulator runtime (macOS only). Xcode resolves `firebase-ios-sdk` through Swift Package Manager on first build.
+- **Firebase CLI** (`npm install -g firebase-tools`) and Node.js, for config download and the Emulator Suite.
+- No global Gradle install: use `./gradlew`.
 
 ## Local configuration
 
-- `local.properties` (gitignored) must point to your Android SDK if `ANDROID_HOME` is not set:
-  ```
-  sdk.dir=/Users/<you>/Library/Android/sdk
-  ```
-  Android Studio creates it automatically.
-- Secrets and per-environment files (`google-services.json`, `GoogleService-Info.plist`, keystores, `.env`) are gitignored and must never be committed. Firebase setup arrives with issue #2.
+These files are gitignored and must never be committed.
+
+1. **Android SDK path** (only if `ANDROID_HOME` is unset): `local.properties` with `sdk.dir=/path/to/Android/sdk`. Android Studio creates it.
+2. **Firebase client config for dev** (project `gusgol-homing-dev`). Sign in, list the app IDs, and download:
+
+   ```bash
+   firebase login
+   ```
+
+   ```bash
+   firebase apps:list --project gusgol-homing-dev
+   ```
+
+   ```bash
+   firebase apps:sdkconfig ANDROID <android-app-id> --project gusgol-homing-dev -o androidApp/src/dev/google-services.json
+   ```
+
+   ```bash
+   firebase apps:sdkconfig IOS <ios-app-id> --project gusgol-homing-dev -o iosApp/Config/dev/GoogleService-Info.plist
+   ```
+
+   The Xcode build fails with a clear message if the iOS file is missing. Prod (`androidApp/src/prod/`, `iosApp/Config/prod/`) is not set up yet.
 
 ## Build and run
 
-Android:
+Android (dev):
 
 ```bash
-./gradlew :androidApp:assembleDebug
+./gradlew :androidApp:installDevDebug
 ```
+
+iOS: open `iosApp/iosApp.xcodeproj`, pick a simulator, and Run (the `Debug` configuration uses dev). From the command line:
 
 ```bash
-./gradlew :androidApp:installDebug
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination 'platform=iOS Simulator,name=iPhone 18 Pro' CODE_SIGN_IDENTITY=- build
 ```
 
-iOS: open `iosApp/iosApp.xcodeproj` in Xcode, pick a simulator, and Run. Xcode's "Compile Kotlin Framework" build phase calls Gradle to build the `Shared` framework. From the command line:
+Keep simulator signing enabled (don't pass `CODE_SIGNING_ALLOWED=NO`): Firebase Auth stores the session in the keychain, which fails in an unsigned app.
+
+## Firebase Emulator Suite
+
+Start Auth, Firestore, and Storage locally (UI at http://localhost:4000):
 
 ```bash
-xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination 'platform=iOS Simulator,name=iPhone 18 Pro' CODE_SIGNING_ALLOWED=NO build
+firebase emulators:start --only auth,firestore,storage
 ```
 
-(Replace the simulator name with one listed by `xcrun simctl list devices available`.)
+Point an app at the emulators:
+
+- Android: add `-Phoming.firebase.emulator=true` to the Gradle command (the app uses `10.0.2.2` from the emulator).
+- iOS: build with `HOMING_FIREBASE_EMULATOR_HOST=127.0.0.1` (add it to the `xcodebuild` command, or set the build setting in Xcode).
+
+In emulator mode the app runs a connectivity check on launch and logs `Homing backend health (emulator): Healthy`.
+
+Emulator-backed smoke test (needs a running Android emulator or device): starts the emulators, signs in anonymously, and round-trips a fixture document:
+
+```bash
+firebase emulators:exec --only auth,firestore,storage "./gradlew :androidApp:connectedDevDebugAndroidTest"
+```
 
 ## Test and check
 
 Common tests on the JVM (fast, runs in CI):
 
 ```bash
-./gradlew :shared:testAndroidHostTest
+./gradlew :core:testAndroidHostTest :data:firebase:testAndroidHostTest
 ```
 
-Common tests on the iOS simulator (macOS only):
+All tests including the iOS simulator (macOS only):
 
 ```bash
-./gradlew :shared:iosSimulatorArm64Test
+./gradlew allTests
 ```
 
 Formatting and lint (ktlint via Spotless, Android Lint):
 
 ```bash
-./gradlew spotlessCheck :androidApp:lintDebug
+./gradlew spotlessCheck :androidApp:lintDevDebug
 ```
 
 Auto-fix formatting:
@@ -77,8 +112,8 @@ Auto-fix formatting:
 ./gradlew spotlessApply
 ```
 
-CI (`.github/workflows/ci.yml`) runs formatting, common tests, Android Lint, and the Android debug build on every push and pull request.
+CI (`.github/workflows/ci.yml`) runs formatting, JVM common tests, Android Lint, and the Android dev build on every push to `main` and every pull request. It uses a placeholder Firebase config (`scripts/ci/write-placeholder-firebase-config.sh`), so it never talks to a real project.
 
 ## Localization
 
-The default locale is Brazilian Portuguese (pt-BR): `shared/src/commonMain/composeResources/values/strings.xml`. English lives in `values-en/`. All user-facing text goes through string resources.
+The default locale is Brazilian Portuguese (pt-BR): `core/src/commonMain/composeResources/values/strings.xml`. English lives in `values-en/`. All user-facing text goes through string resources.

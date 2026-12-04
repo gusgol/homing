@@ -31,4 +31,6 @@ dependencyResolutionManagement {
 }
 
 include(":androidApp")
+include(":core")
+include(":data:firebase")
 include(":shared")

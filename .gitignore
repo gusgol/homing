@@ -25,3 +25,6 @@ xcuserdata/
 DerivedData/
 *.xcworkspace/xcuserdata/
 **/xcshareddata/WorkspaceSettings.xcsettings
+
+# Firebase emulator logs
+*-debug.log

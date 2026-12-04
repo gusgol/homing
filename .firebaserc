@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "gusgol-homing-dev",
+    "dev": "gusgol-homing-dev"
+  }
+}

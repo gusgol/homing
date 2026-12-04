@@ -6,6 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A1F0000000000000000000B1 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1F0000000000000000000C1 /* FirebaseCore */; };
+		A1F0000000000000000000B2 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A1F0000000000000000000C2 /* FirebaseAuth */; };
+		A1F0000000000000000000B3 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = A1F0000000000000000000C3 /* FirebaseFirestore */; };
+		A1F0000000000000000000B4 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = A1F0000000000000000000C4 /* FirebaseStorage */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		C9E27B65AEEBFE1920606353 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.info; name = Info.plist; path = iosApp/Info.plist; sourceTree = "<group>"; };
 		4FE2B204659764167EC9512B /* Homing.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Homing.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -35,6 +42,13 @@
 /* Begin PBXFrameworksBuildPhase section */
 		DCC6383C84C7A26FE821D9B4 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1F0000000000000000000B1 /* FirebaseCore in Frameworks */,
+				A1F0000000000000000000B2 /* FirebaseAuth in Frameworks */,
+				A1F0000000000000000000B3 /* FirebaseFirestore in Frameworks */,
+				A1F0000000000000000000B4 /* FirebaseStorage in Frameworks */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -68,6 +82,7 @@
 				F5DED12CCE3CDB024ACEB8B7 /* Sources */,
 				DCC6383C84C7A26FE821D9B4 /* Frameworks */,
 				F4023D1780EFA8A71E85B657 /* Resources */,
+				A1F0000000000000000000D1 /* Copy Firebase Config */,
 			);
 			buildRules = (
 			);
@@ -77,6 +92,12 @@
 				2BB721968841E9756BE3A8FD /* iosApp */,
 			);
 			name = iosApp;
+			packageProductDependencies = (
+				A1F0000000000000000000C1 /* FirebaseCore */,
+				A1F0000000000000000000C2 /* FirebaseAuth */,
+				A1F0000000000000000000C3 /* FirebaseFirestore */,
+				A1F0000000000000000000C4 /* FirebaseStorage */,
+			);
 			productName = iosApp;
 			productReference = 4FE2B204659764167EC9512B /* Homing.app */;
 			productType = "com.apple.product-type.application";
@@ -100,6 +121,9 @@
 			);
 			mainGroup = C8E4084B2D04DE933E8398E3;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A1F0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 373FC8875D9FFAEF21C27FAA /* Products */;
 			projectDirPath = "";
@@ -130,6 +154,21 @@
 			shellPath = /bin/sh;
 			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\ncd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
 		};
+		A1F0000000000000000000D1 /* Copy Firebase Config */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Copy Firebase Config";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nSRC=\"${SRCROOT}/Config/${HOMING_FIREBASE_ENV}/GoogleService-Info.plist\"\nif [ ! -f \"$SRC\" ]; then\n  echo \"error: Missing $SRC. Download it with: firebase apps:sdkconfig IOS <app-id> -o \\\"$SRC\\\" (see README).\"\n  exit 1\nfi\ncp \"$SRC\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -143,6 +182,8 @@
 		B935E987AC9707A5A44B7E5D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				HOMING_FIREBASE_EMULATOR_HOST = "";
+				HOMING_FIREBASE_ENV = dev;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -158,7 +199,7 @@
 				INFOPLIST_FILE = iosApp/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.gusgol.homing;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gusgol.homing.dev;
 				PRODUCT_MODULE_NAME = iosApp;
 				PRODUCT_NAME = "Homing";
 				SDKROOT = iphoneos;
@@ -177,6 +218,8 @@
 		9412A2A1099393E8FD729800 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				HOMING_FIREBASE_EMULATOR_HOST = "";
+				HOMING_FIREBASE_ENV = prod;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -351,6 +394,39 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+/* Begin XCRemoteSwiftPackageReference section */
+		A1F0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1F0000000000000000000C1 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		A1F0000000000000000000C2 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		A1F0000000000000000000C3 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		A1F0000000000000000000C4 /* FirebaseStorage */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseStorage;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = F7D7A92E6063CE28C6CCC240 /* Project object */;
 }
