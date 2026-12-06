@@ -50,8 +50,13 @@ identity authenticates to Vertex AI.
 | Parameter | Default | Purpose |
 | --- | --- | --- |
 | `AI_EXTRACTION` | `off` | Set to `vertex` to enable Gemini for URL and image extraction. Keep it off in emulators. |
-| `AI_MODEL` | `gemini-2.5-flash` | Model used when Vertex is enabled. |
-| `AI_LOCATION` | `us-central1` | Vertex model location. The functions themselves run in `southamerica-east1`. |
+| `AI_MODEL` | `gemini-3.5-flash-lite` | Model used when Vertex is enabled. |
+| `AI_LOCATION` | `us` | US multi-region endpoint for model inference. The functions themselves run in `southamerica-east1`. |
+
+The adapter uses the stable Vertex AI API (`v1`) and requests schema-constrained JSON. When
+changing the model, confirm that its endpoint supports image inputs and structured output.
+See [Gemini 3.5 Flash-Lite](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite)
+and [Vertex AI endpoint locations](https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/locations#multi-region-endpoints).
 
 From the repository root, install dependencies and run the Functions unit suite with Node.js 22.
 
@@ -71,7 +76,6 @@ default Storage bucket are prerequisites. For the deploy command and optional Ve
 see [owner setup](owner-setup.md#4-deploy-cloud-functions). For App Check, TTL and rollout order,
 see the [operations runbook](operations.md#rollout-and-local-verification).
 
-The predeploy hook in `firebase.json` compiles TypeScript. With Firebase CLI 15.10.1, the committed
-`src` ignore rule also excludes the compiled `lib/src` directory. Before deploying, make sure the
-ignore rule is scoped to the TypeScript source directory and the archive includes
-`lib/src/index.js`. The emulator suites exercise the local build directly.
+The predeploy hook in `firebase.json` compiles TypeScript. The Functions ignore rule is scoped to
+the TypeScript source directory so the deployment archive includes `lib/src/index.js`. The
+emulator suites exercise the local build directly.

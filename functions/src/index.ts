@@ -19,8 +19,8 @@ initializeApp();
 
 /** "vertex" turns on Gemini extraction; anything else keeps extraction deterministic only. */
 const aiExtraction = defineString('AI_EXTRACTION', { default: 'off' });
-const aiModel = defineString('AI_MODEL', { default: 'gemini-2.5-flash' });
-const aiLocation = defineString('AI_LOCATION', { default: 'us-central1' });
+const aiModel = defineString('AI_MODEL', { default: 'gemini-3.5-flash-lite' });
+const aiLocation = defineString('AI_LOCATION', { default: 'us' });
 
 const AGENT_TOKEN = 'HomingBot';
 const POLICY: FetchPolicy = {

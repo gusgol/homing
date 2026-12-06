@@ -3,10 +3,14 @@ import type { AiModel } from './ai.js';
 
 /**
  * Gemini on Vertex AI, authenticated as the function's service account (no API key anywhere).
- * Schema-constrained JSON output, temperature 0, bounded output size.
+ * Schema-constrained JSON output with a bounded output size.
  */
 export function vertexModel(options: { project: string; location: string; model: string; onCall: () => void; onUsage: (input: number, output: number) => void }): AiModel {
-  const ai = new GoogleGenAI({ vertexai: true, project: options.project, location: options.location,
+  const ai = new GoogleGenAI({
+    vertexai: true,
+    apiVersion: 'v1',
+    project: options.project,
+    location: options.location,
     httpOptions: { timeout: 25_000, retryOptions: { attempts: 1 } },
   });
   return {
@@ -24,7 +28,6 @@ export function vertexModel(options: { project: string; location: string; model:
           : user,
         config: {
           systemInstruction: system,
-          temperature: 0,
           maxOutputTokens: 1024,
           responseMimeType: 'application/json',
           responseSchema: {
