@@ -50,7 +50,7 @@ Each step says what it unlocks. Steps marked **(done)** are already finished.
 - URL extraction (structured data, metadata, text).
 - Deleting a listing also deletes its image, ratings and comments.
 
-Needs step 2.
+Needs step 2. See the [dev deployment reference](firebase-functions.md#dev-deployment).
 
 ```bash
 npm --prefix functions ci && npm --prefix functions run build
@@ -77,9 +77,11 @@ key to store.
 2. IAM: give the Functions runtime service account (usually
    `<project-number>-compute@developer.gserviceaccount.com`) the role **Vertex AI User**.
 3. In `functions/.env`, set `AI_EXTRACTION=vertex`. `AI_MODEL` and `AI_LOCATION` can stay at their
-   defaults.
+   defaults (`gemini-3.5-flash-lite` on the US multi-region endpoint).
 4. Redeploy the functions (step 4).
-5. Check costs after a few days in Billing → Reports, filtered by Vertex AI.
+5. Capture a synthetic listing page with a fact in its text and a synthetic screenshot with legible
+   facts. Confirm both can record AI-extracted facts and inspect the `Extraction finished` logs.
+6. Check costs after a few days in Billing → Reports, filtered by Vertex AI.
 
 ## 6. Google Maps key for Android (issue #10)
 
