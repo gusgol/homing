@@ -1,8 +1,9 @@
 # Continuous integration
 
-GitHub Actions runs [`CI`](../.github/workflows/ci.yml) on pull requests and pushes to `main`.
-The workflow grants read-only repository contents access and cancels superseded runs for the
-same Git ref. All three jobs run on Ubuntu. Action references are pinned to commit SHAs.
+GitHub Actions runs [`CI`](../.github/workflows/ci.yml) on pull requests. The Firebase dev release
+workflow also calls it for each push to `main`. Pull request checks cancel superseded runs for
+the same Git ref. All three jobs run on Ubuntu with read-only repository contents access.
+Action references are pinned to commit SHAs.
 
 | Job | Runtime | Checks |
 | --- | --- | --- |
@@ -16,8 +17,21 @@ requires no Firebase credentials, Vertex credentials or release signing secrets.
 
 Current CI covers Android debug compilation and host tests. The README has separate instructions
 for [iOS simulator tests](../README.md#test-and-check) and [Android instrumentation](../README.md#firebase-emulator-suite).
-Firebase deployment is manual. Release signing and release builds are tracked in
-[issue #14](https://github.com/gusgol/homing/issues/14).
+
+## Firebase dev releases
+
+Each push to `main` queues a [Firebase dev release](../.github/workflows/firebase-dev.yml).
+After all three checks pass, the release job fetches the Android dev Firebase config, builds a
+signed `DevRelease` APK, deploys Cloud Functions to `gusgol-homing-dev` and distributes the APK
+to the `testers` group. Deployments run one at a time. The workflow reports a failed deployment
+or upload in GitHub Actions. Functions deployment must succeed before the upload begins.
+Firestore and Storage rules are deployed separately. The release job leaves AI extraction at the
+value in `functions/.env`.
+
+The APK uses package `com.gusgol.homing.dev` and version code `1000 + github.run_number`.
+Re-running the same workflow run keeps its version code. Preserve the signing key so testers
+can install updates. For the one-time setup, see [owner setup](owner-setup.md#android-app-distribution-and-functions-ci).
+Store release and iOS signing are tracked in [issue #14](https://github.com/gusgol/homing/issues/14).
 
 ## Run the checks locally
 
