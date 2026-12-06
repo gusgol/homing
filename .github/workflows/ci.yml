@@ -37,8 +37,8 @@ jobs:
       - name: Module dependency rules
         run: ./gradlew checkModuleDependencies
 
-      - name: Common tests (JVM host, includes architecture tests)
-        run: ./gradlew :core:testAndroidHostTest :data:firebase:testAndroidHostTest
+      - name: Common tests (JVM host, includes architecture and design system tests)
+        run: ./gradlew testAndroidHostTest
 
       - name: Android Lint
         run: ./gradlew :androidApp:lintDevDebug

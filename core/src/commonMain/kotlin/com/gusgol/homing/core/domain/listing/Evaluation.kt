@@ -2,6 +2,7 @@ package com.gusgol.homing.core.domain.listing
 
 import com.gusgol.homing.core.domain.Outcome
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
 /**
@@ -75,6 +76,13 @@ interface EvaluationRepository {
         searchId: String,
         listingId: String,
     ): Flow<List<Rating>>
+
+    /** The caller's own rating of the listing, or null when unrated. */
+    fun myRating(
+        searchId: String,
+        listingId: String,
+        uid: String,
+    ): Flow<Int?> = ratings(searchId, listingId).map { list -> list.firstOrNull { it.uid == uid }?.stars }
 
     /** Writes the caller's own rating; [stars] null removes it. */
     suspend fun rate(

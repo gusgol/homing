@@ -9,7 +9,9 @@ import com.gusgol.homing.core.domain.listing.Extraction
 import com.gusgol.homing.core.domain.listing.ExtractionStatus
 import com.gusgol.homing.core.domain.listing.FactField
 import com.gusgol.homing.core.domain.listing.FakeListingRepository
+import com.gusgol.homing.core.domain.listing.Listing
 import com.gusgol.homing.core.domain.listing.ListingFacts
+import com.gusgol.homing.core.domain.listing.ListingRepository
 import com.gusgol.homing.core.domain.listing.ListingType
 import com.gusgol.homing.core.domain.listing.Money
 import com.gusgol.homing.core.domain.listing.SourceType
@@ -19,12 +21,17 @@ import com.gusgol.homing.core.domain.search.search
 import com.gusgol.homing.platform.PickedImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -35,6 +42,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ListingsViewModelsTest {
@@ -351,4 +359,50 @@ class ListingsViewModelsTest {
             advanceUntilIdle()
             assertEquals(SourceImage.None, urlReview.sourceImage.value)
         }
+
+    @Test
+    fun reviewDoesNotSubscribeBeforeUiCollectsAndStopsWhenIdle() =
+        runTest(dispatcher) {
+            listings.seed(listing("l1", facts = ListingFacts(title = "Apto")))
+            val counting = CountingListingRepository(listings)
+            val vm = ListingReviewViewModel("s1", "l1", "bob", counting)
+            runCurrent()
+            assertEquals(0, counting.subscriptions)
+            assertEquals(0, counting.active)
+
+            val job = vm.listing.launchIn(backgroundScope)
+            runCurrent()
+            assertEquals(1, counting.subscriptions)
+            assertEquals(1, counting.active)
+            assertEquals(
+                "Apto",
+                vm.fields
+                    .getValue(ReviewField.Title)
+                    .text
+                    .toString(),
+            )
+
+            job.cancel()
+            advanceTimeBy(6.seconds)
+            runCurrent()
+            assertEquals(0, counting.active)
+        }
+}
+
+private class CountingListingRepository(
+    private val delegate: ListingRepository,
+) : ListingRepository by delegate {
+    var subscriptions = 0
+    var active = 0
+
+    override fun listing(
+        searchId: String,
+        listingId: String,
+    ): Flow<Listing?> =
+        delegate
+            .listing(searchId, listingId)
+            .onStart {
+                subscriptions++
+                active++
+            }.onCompletion { active-- }
 }

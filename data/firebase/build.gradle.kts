@@ -48,6 +48,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.firebase.appcheck.playintegrity)
+            implementation(libs.firebase.appcheck.debug)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

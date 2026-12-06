@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -70,6 +72,51 @@ class SearchesViewModelsTest {
                 )
             advanceUntilIdle()
             assertEquals("a", ready(vm).listings.first().id)
+        }
+
+    @Test
+    fun ratingSortKeepsListenersStableAcrossOfflineGraceEditsAndFilters() =
+        runTest(dispatcher) {
+            val listings = FakeListingRepository()
+            listings.fromCache.value = true
+            listings.seed(
+                listing("a", facts = ListingFacts(title = "A", bedrooms = 2)),
+                listing("b", facts = ListingFacts(title = "B", bedrooms = 3)),
+            )
+            val evaluations = RatingFake()
+            evaluations.values.value =
+                mapOf(
+                    "a" to listOf(Rating("alice", 2, null)),
+                    "b" to listOf(Rating("alice", 5, null)),
+                )
+            val vm = SearchWorkspaceViewModel("s1", repository, listings, evaluations, "alice")
+            vm.listings.launchIn(backgroundScope)
+            vm.setFilter(ListingFilter(sort = ListingSort.Rating))
+            runCurrent()
+            assertEquals(mapOf("a" to 1, "b" to 1), evaluations.subscriptions)
+            assertEquals(setOf("a", "b"), evaluations.active)
+
+            // Offline grace emission does not recreate rating listeners.
+            advanceTimeBy(SearchWorkspaceViewModel.OFFLINE_GRACE + 1.milliseconds)
+            assertTrue(ready(vm).fromCache)
+            assertEquals(mapOf("a" to 1, "b" to 1), evaluations.subscriptions)
+
+            // Non-sort filter change and listing fact edits do not recreate rating listeners.
+            vm.setFilter(ListingFilter(sort = ListingSort.Rating, bedrooms = 2))
+            listings.update("a") { it.copy(facts = it.facts.copy(title = "A edited")) }
+            advanceUntilIdle()
+            assertEquals(mapOf("a" to 1, "b" to 1), evaluations.subscriptions)
+
+            // Adding a new listing only subscribes to the new listing.
+            listings.seed(listing("c", facts = ListingFacts(title = "C", bedrooms = 2)))
+            advanceUntilIdle()
+            assertEquals(mapOf("a" to 1, "b" to 1, "c" to 1), evaluations.subscriptions)
+            assertEquals(setOf("a", "b", "c"), evaluations.active)
+
+            // Leaving rating sort cancels all active rating listeners.
+            vm.setFilter(ListingFilter(sort = ListingSort.Newest))
+            advanceUntilIdle()
+            assertTrue(evaluations.active.isEmpty())
         }
 
     private lateinit var dispatcher: TestDispatcher
@@ -262,11 +309,18 @@ class SearchesViewModelsTest {
 
 private class RatingFake : EvaluationRepository {
     val values = MutableStateFlow<Map<String, List<Rating>>>(emptyMap())
+    val subscriptions = mutableMapOf<String, Int>()
+    val active = mutableSetOf<String>()
 
     override fun ratings(
         searchId: String,
         listingId: String,
-    ) = values.map { it[listingId].orEmpty() }
+    ) = values
+        .map { it[listingId].orEmpty() }
+        .onStart {
+            subscriptions[listingId] = (subscriptions[listingId] ?: 0) + 1
+            active += listingId
+        }.onCompletion { active -= listingId }
 
     override fun comments(
         searchId: String,

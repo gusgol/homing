@@ -147,7 +147,7 @@ Email and password, with password reset (decisions in [ADR 0002](docs/adr/0002-a
 Common tests on the JVM (fast, runs in CI):
 
 ```bash
-./gradlew :core:testAndroidHostTest :data:firebase:testAndroidHostTest
+./gradlew testAndroidHostTest
 ```
 
 All tests including the iOS simulator (macOS only):

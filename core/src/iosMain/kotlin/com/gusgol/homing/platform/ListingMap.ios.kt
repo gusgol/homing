@@ -2,10 +2,8 @@ package com.gusgol.homing.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitView
 import com.gusgol.homing.core.domain.listing.MapPin
@@ -31,28 +29,33 @@ actual fun NativeListingMap(
     val click by rememberUpdatedState(onPinClick)
     // MKMapView holds its delegate weakly; remember keeps it alive.
     val delegate = remember { PinDelegate { click(it) } }
-    var fitted by remember { mutableStateOf(false) }
-    var shownKeys by remember { mutableStateOf<List<Pair<String, Int>>?>(null) }
+    // Plain holder (not Compose state) so UIKitView.update never triggers redundant recompositions.
+    val viewState = remember { MapViewState() }
     UIKitView(
         factory = { MKMapView().apply { this.delegate = delegate } },
         modifier = modifier,
         update = { map ->
-            val keys = pins.map { it.key to it.listings.size }
-            if (keys != shownKeys) {
+            val snapshot =
+                pins.map {
+                    PinSnapshot(it.key, it.position.latitude, it.position.longitude, it.listings.size)
+                }
+            if (snapshot != viewState.shownPins) {
                 map.removeAnnotations(map.annotations)
                 map.addAnnotations(pins.map { it.toAnnotation() })
-                shownKeys = keys
+                viewState.shownPins = snapshot
             }
-            if (!fitted && pins.isNotEmpty()) {
+            if (!viewState.fitted && pins.isNotEmpty()) {
                 // A region from the coordinates, not showAnnotations: the view may have no size yet.
                 map.setRegion(regionFitting(pins), animated = false)
-                fitted = true
+                viewState.fitted = true
             }
             val wanted = map.annotations.filterIsInstance<PinAnnotation>().firstOrNull { it.key == selectedKey }
-            if (wanted != null &&
-                map.selectedAnnotations.none { it === wanted }
-            ) {
-                map.selectAnnotation(wanted, animated = true)
+            val selected = map.selectedAnnotations.filterIsInstance<PinAnnotation>()
+            delegate.withoutCallbacks {
+                selected.filter { it !== wanted }.forEach { map.deselectAnnotation(it, animated = true) }
+                if (wanted != null && selected.none { it === wanted }) {
+                    map.selectAnnotation(wanted, animated = true)
+                }
             }
         },
     )
@@ -61,8 +64,24 @@ actual fun NativeListingMap(
 /** Smallest span shown, about 1 km, so a single pin isn't zoomed to the rooftop. */
 private const val MIN_SPAN_DEGREES = 0.01
 
+/** Valid MapKit latitude/longitude span bounds; wider spans throw NSInvalidArgumentException. */
+private const val MAX_LATITUDE_DELTA = 180.0
+private const val MAX_LONGITUDE_DELTA = 360.0
+
 /** Room around the outermost pins (and under the overlays). */
 private const val SPAN_MARGIN = 1.6
+
+private data class PinSnapshot(
+    val key: String,
+    val latitude: Double,
+    val longitude: Double,
+    val count: Int,
+)
+
+private class MapViewState(
+    var fitted: Boolean = false,
+    var shownPins: List<PinSnapshot>? = null,
+)
 
 @OptIn(ExperimentalForeignApi::class)
 private fun regionFitting(pins: List<MapPin>) =
@@ -74,8 +93,8 @@ private fun regionFitting(pins: List<MapPin>) =
         MKCoordinateRegionMake(
             CLLocationCoordinate2DMake((minLat + maxLat) / 2, (minLon + maxLon) / 2),
             MKCoordinateSpanMake(
-                maxOf((maxLat - minLat) * SPAN_MARGIN, MIN_SPAN_DEGREES),
-                maxOf((maxLon - minLon) * SPAN_MARGIN, MIN_SPAN_DEGREES),
+                ((maxLat - minLat) * SPAN_MARGIN).coerceIn(MIN_SPAN_DEGREES, MAX_LATITUDE_DELTA),
+                ((maxLon - minLon) * SPAN_MARGIN).coerceIn(MIN_SPAN_DEGREES, MAX_LONGITUDE_DELTA),
             ),
         )
     }
@@ -96,11 +115,23 @@ private class PinDelegate(
     private val onSelect: (String) -> Unit,
 ) : NSObject(),
     MKMapViewDelegateProtocol {
+    private var suppressCallbacks = false
+
+    inline fun withoutCallbacks(block: () -> Unit) {
+        suppressCallbacks = true
+        try {
+            block()
+        } finally {
+            suppressCallbacks = false
+        }
+    }
+
     @ObjCSignatureOverride
     override fun mapView(
         mapView: MKMapView,
         didSelectAnnotationView: MKAnnotationView,
     ) {
+        if (suppressCallbacks) return
         (didSelectAnnotationView.annotation as? PinAnnotation)?.let { onSelect(it.key) }
     }
 }

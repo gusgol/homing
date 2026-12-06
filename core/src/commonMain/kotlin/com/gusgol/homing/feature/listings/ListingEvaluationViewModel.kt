@@ -11,8 +11,10 @@ import com.gusgol.homing.core.domain.listing.CommentValidation
 import com.gusgol.homing.core.domain.listing.EvaluationRepository
 import com.gusgol.homing.core.domain.listing.Rating
 import com.gusgol.homing.core.domain.search.MembershipRepository
+import com.gusgol.homing.core.domain.search.SearchMember
 import com.gusgol.homing.ui.LoadState
 import com.gusgol.homing.ui.retryableState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,13 +60,16 @@ class ListingEvaluationViewModel(
     private val evaluations: EvaluationRepository,
     memberships: MembershipRepository,
     private val clock: Clock = Clock.System,
+    sharedMembers: Flow<List<SearchMember>>? = null,
 ) : ViewModel() {
     private val retries = MutableStateFlow(0)
 
     val evaluation: StateFlow<LoadState<ListingEvaluation>> =
         retryableState(retries) {
             // Names only decorate; ratings and comments load without them.
-            val members = memberships.members(searchId).catch { emit(emptyList()) }.onStart { emit(emptyList()) }
+            val members =
+                sharedMembers
+                    ?: memberships.members(searchId).catch { emit(emptyList()) }.onStart { emit(emptyList()) }
             combine(evaluations.ratings(searchId, listingId), evaluations.comments(searchId, listingId), members) {
                 ratings,
                 comments,

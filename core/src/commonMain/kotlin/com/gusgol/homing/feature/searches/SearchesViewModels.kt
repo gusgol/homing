@@ -21,18 +21,17 @@ import com.gusgol.homing.core.domain.search.SearchValidation
 import com.gusgol.homing.ui.LoadState
 import com.gusgol.homing.ui.retryableState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.seconds
 
 /** B1 "Suas buscas": the Searches the signed-in user belongs to. */
@@ -69,35 +68,102 @@ class SearchWorkspaceViewModel(
 
     /**
      * The Search's listings, newest first, live. Being offline is only reported after [OFFLINE_GRACE], so
-     * the brief cache-first moment of every load doesn't flash a banner.
+     * the brief cache-first moment of every load doesn't flash a banner. When sorting by rating, each
+     * listing's personal rating listener is diffed by listing ID so offline grace updates, listing edits,
+     * and non-sort filter changes never tear down or recreate active listeners.
      */
     val listings: StateFlow<LoadState<ListingFeed>> =
         retryableState(retries) {
-            val feedFlow =
-                listingRepository.listings(searchId).transformLatest { feed ->
-                    if (feed.fromCache) {
-                        emit(feed.copy(fromCache = false))
-                        delay(OFFLINE_GRACE)
+            channelFlow {
+                val mutex = Mutex()
+                var latestFeed: ListingFeed? = null
+                var latestFilter = mutableFilter.value
+                var offlineGraceJob: Job? = null
+                val ratings = mutableMapOf<String, Int>()
+                val loadedRatingIds = mutableSetOf<String>()
+                val ratingJobs = mutableMapOf<String, Job>()
+
+                fun snapshotLocked(): ListingFeed? {
+                    val feed = latestFeed ?: return null
+                    if (latestFilter.sort == ListingSort.Rating && evaluations != null && feed.listings.isNotEmpty()) {
+                        val ids = feed.listings.map { it.id }
+                        if (!loadedRatingIds.containsAll(ids)) return null
+                        return feed.copy(listings = filterListings(feed.listings, latestFilter, ratings.toMap()))
                     }
-                    emit(feed)
+                    return feed.copy(listings = filterListings(feed.listings, latestFilter, emptyMap()))
                 }
-            combine(feedFlow, mutableFilter) { feed, filter -> feed to filter }
-                .flatMapLatest { (feed, filter) ->
-                    if (filter.sort != ListingSort.Rating || evaluations == null || feed.listings.isEmpty()) {
-                        flowOf(feed.copy(listings = filterListings(feed.listings, filter, emptyMap())))
-                    } else {
-                        combine(
-                            feed.listings.map { listing ->
-                                evaluations.ratings(searchId, listing.id).map { ratings ->
-                                    listing.id to ratings.firstOrNull { it.uid == userId }?.stars
-                                }
-                            },
-                        ) { pairs ->
-                            val ratings = pairs.mapNotNull { (id, stars) -> stars?.let { id to it } }.toMap()
-                            feed.copy(listings = filterListings(feed.listings, filter, ratings))
+
+                fun syncRatingJobsLocked() {
+                    val feed = latestFeed
+                    val wanted =
+                        if (latestFilter.sort == ListingSort.Rating && evaluations != null && feed != null) {
+                            feed.listings.map { it.id }.toSet()
+                        } else {
+                            emptySet()
                         }
+                    val removed = ratingJobs.keys - wanted
+                    for (id in removed) {
+                        ratingJobs.remove(id)?.cancel()
+                        ratings.remove(id)
+                        loadedRatingIds.remove(id)
+                    }
+                    if (evaluations == null) return
+                    val added = wanted - ratingJobs.keys
+                    for (id in added) {
+                        ratingJobs[id] =
+                            launch {
+                                evaluations.myRating(searchId, id, userId).collect { stars ->
+                                    val emission =
+                                        mutex.withLock {
+                                            if (id !in ratingJobs) return@withLock null
+                                            if (stars == null) ratings.remove(id) else ratings[id] = stars
+                                            loadedRatingIds.add(id)
+                                            snapshotLocked()
+                                        }
+                                    if (emission != null) send(emission)
+                                }
+                            }
                     }
                 }
+
+                launch {
+                    mutableFilter.collect { filter ->
+                        val emission =
+                            mutex.withLock {
+                                latestFilter = filter
+                                syncRatingJobsLocked()
+                                snapshotLocked()
+                            }
+                        if (emission != null) send(emission)
+                    }
+                }
+
+                launch {
+                    listingRepository.listings(searchId).collect { feed ->
+                        val immediate =
+                            mutex.withLock {
+                                offlineGraceJob?.cancel()
+                                offlineGraceJob = null
+                                latestFeed = if (feed.fromCache) feed.copy(fromCache = false) else feed
+                                syncRatingJobsLocked()
+                                if (feed.fromCache) {
+                                    offlineGraceJob =
+                                        launch {
+                                            delay(OFFLINE_GRACE)
+                                            val delayed =
+                                                mutex.withLock {
+                                                    latestFeed = feed
+                                                    snapshotLocked()
+                                                }
+                                            if (delayed != null) send(delayed)
+                                        }
+                                }
+                                snapshotLocked()
+                            }
+                        if (immediate != null) send(immediate)
+                    }
+                }
+            }
         }
 
     private val mutableView = MutableStateFlow(WorkspaceViewState())
