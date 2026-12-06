@@ -65,7 +65,10 @@ jobs:
 
       - name: Fetch Android Firebase configuration
         run: |
-          "$FIREBASE_CLI" apps:sdkconfig ANDROID "$FIREBASE_ANDROID_APP"             --project "$FIREBASE_PROJECT" --non-interactive             --out androidApp/src/dev/google-services.json
+          mkdir -p androidApp/src/dev
+          "$FIREBASE_CLI" apps:sdkconfig ANDROID "$FIREBASE_ANDROID_APP" \
+            --project "$FIREBASE_PROJECT" --non-interactive \
+            --out androidApp/src/dev/google-services.json
 
       - name: Build signed dev APK
         env:
