@@ -15,6 +15,7 @@ Contributors and coding agents: read [AGENTS.md](./AGENTS.md) first. It is the c
 | `androidApp/` | Thin Android entry point. Flavors `dev` / `prod` |
 | `iosApp/` | Thin SwiftUI entry point and Xcode project. Configs `Debug` (dev) / `Release` (prod) |
 | `firebase/`, `firebase.json` | Security Rules, indexes, Emulator Suite config |
+| `functions/` | [Cloud Functions](docs/firebase-functions.md) for listing extraction and deletion |
 | `gradle/libs.versions.toml` | Every dependency and plugin version |
 
 ## Prerequisites
@@ -102,16 +103,12 @@ cd firebase/tests && npm ci && npm run test:emulator
 
 ## Cloud Functions
 
-`functions/` (TypeScript, Node 22) holds the listing extraction trigger ([ADR 0005](docs/adr/0005-listings-and-url-extraction.md)) and the clean-up that runs when a listing is deleted ([ADR 0007](docs/adr/0007-listing-details-editing-and-deletion.md)). Unit tests use local HTTP servers and synthetic pages only, with no live network or AI:
+See the [Cloud Functions reference](docs/firebase-functions.md) for triggers, callable
+contracts, extraction settings and deployment. To run the unit suite with Node.js 22:
 
 ```bash
-cd functions && npm ci && npm test
-```
-
-`functions/.env` holds non-secret parameters. AI extraction is off by default (`AI_EXTRACTION=off`); set it to `vertex` to use Gemini on Vertex AI with the function's service identity (no API key). Deploying needs the Blaze plan:
-
-```bash
-firebase deploy --only functions --project gusgol-homing-dev
+npm --prefix functions ci
+npm --prefix functions test
 ```
 
 ## Maps
@@ -183,7 +180,8 @@ Auto-fix formatting:
 ./gradlew spotlessApply
 ```
 
-CI (`.github/workflows/ci.yml`) runs formatting, module dependency rules, JVM common tests (including architecture tests), Android Lint, and the Android dev build on every push to `main` and every pull request. It uses a placeholder Firebase config (`scripts/ci/write-placeholder-firebase-config.sh`), so it never talks to a real project.
+[Continuous integration](docs/ci.md) documents the Android and shared-code checks, Cloud
+Functions unit tests, and Firebase emulator jobs, with commands to reproduce them locally.
 
 ## Localization
 

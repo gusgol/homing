@@ -50,7 +50,7 @@ Each step says what it unlocks. Steps marked **(done)** are already finished.
 - URL extraction (structured data, metadata, text).
 - Deleting a listing also deletes its image, ratings and comments.
 
-Needs step 2.
+Needs step 2. Check the [deployment packaging note](firebase-functions.md#dev-deployment) first.
 
 ```bash
 npm --prefix functions ci && npm --prefix functions run build

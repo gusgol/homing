@@ -60,17 +60,9 @@ and Storage in the Firebase console. The callables require App Check in deployed
 Allow Storage Rules to read Firestore in the console when prompted. Deploy the Rules and indexes
 before exercising deletion. Confirm the Functions plan, worker permissions and default bucket.
 
-Use a local demo project with synthetic data. Leave Vertex off in the emulator. Use a single emulator
-suite at a time to avoid port conflicts.
-
-```sh
-npm --prefix functions ci
-npm --prefix functions test
-npm --prefix firebase/tests ci
-npm --prefix firebase/tests run test:emulator
-firebase emulators:exec --project demo-homing --only auth,firestore,storage,functions \
-  'node functions/test/deletion.emulator.mjs'
-```
+Use the [local CI commands](ci.md#run-the-checks-locally) to run the Functions unit suite, Rules
+tests, and deletion and quota integration checks with synthetic data in `demo-homing`.
+See the [Cloud Functions reference](firebase-functions.md) for callable contracts and trigger behavior.
 
 References: [Android App Check](https://firebase.google.com/docs/app-check/android/play-integrity-provider),
 [Apple DeviceCheck](https://firebase.google.com/docs/app-check/ios/devicecheck-provider),
