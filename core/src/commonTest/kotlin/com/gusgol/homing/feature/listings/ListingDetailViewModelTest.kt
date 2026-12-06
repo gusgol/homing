@@ -72,6 +72,17 @@ class ListingDetailViewModelTest {
     private fun ListingDetailViewModel.ready() = (detail.value as LoadState.Ready).value
 
     @Test
+    fun headerFollowsTheSearchName() =
+        runTest(dispatcher) {
+            val vm = open("alice")
+            assertEquals("Search s1", vm.ready()?.searchName)
+
+            searches.seed(search("s1", "alice", "bob", "carol", name = "Next apartment"))
+            advanceUntilIdle()
+            assertEquals("Next apartment", vm.ready()?.searchName)
+        }
+
+    @Test
     fun namesWhoAddedAndWhoLastEdited() =
         runTest(dispatcher) {
             val vm = open("alice")

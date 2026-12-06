@@ -2,6 +2,7 @@ package com.gusgol.homing.core.designsystem.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.lerp
 import androidx.compose.ui.unit.sp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,5 +35,14 @@ class ThemeTest {
         assertEquals(40.sp, wide.displayLarge.fontSize)
         assertEquals(34.sp, wide.headlineLarge.fontSize)
         assertEquals(14.sp, phone.bodyMedium.fontSize)
+    }
+
+    @Test
+    fun typographySupportsTextFieldLabelAnimation() {
+        val typography = homingTypography(FontFamily.Default, FontFamily.Default, expanded = false)
+        val halfway = lerp(typography.bodyLarge, typography.bodySmall, 0.5f)
+
+        assertEquals(0.sp, typography.bodyLarge.letterSpacing)
+        assertEquals(typography.bodySmall.letterSpacing * 0.5f, halfway.letterSpacing)
     }
 }

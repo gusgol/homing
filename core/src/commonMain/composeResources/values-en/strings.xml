@@ -272,9 +272,9 @@
         <item quantity="one">%1$d parking space</item>
         <item quantity="other">%1$d parking spaces</item>
     </plurals>
-    <string name="detail_edit">Edit</string>
+    <string name="detail_edit">Edit details</string>
     <string name="detail_more">More options</string>
-    <string name="detail_open_listing">Open listing</string>
+    <string name="detail_open_listing">Open original listing</string>
     <string name="detail_delete">Delete home</string>
     <string name="detail_delete_title">Delete this home?</string>
     <string name="detail_delete_body">It’s removed from the search for everyone, along with its original image, ratings and comments. This can’t be undone.</string>
@@ -283,7 +283,7 @@
     <string name="detail_photos">Listing photos</string>
     <string name="detail_photo">Photo %1$d of %2$d</string>
     <string name="detail_section_description">Description</string>
-    <string name="detail_section_source">Source</string>
+    <string name="detail_section_source">Original source</string>
     <string name="detail_type_sale">For sale</string>
     <string name="detail_type_rent">For rent</string>
     <string name="detail_per_month">%1$s/month</string>
@@ -315,6 +315,13 @@
     <string name="detail_label_condo">Condo fee</string>
     <string name="detail_label_iptu">Property tax (IPTU)</string>
     <string name="detail_label_area">Private area</string>
+    <string name="detail_description_less">Show less</string>
+    <string name="detail_description_more">Read full description</string>
+    <string name="detail_photo_counter">%1$d / %2$d</string>
+    <string name="detail_share">Share original listing</string>
+    <string name="detail_change_status">Change status</string>
+    <string name="detail_label_rent">Rent</string>
+    <string name="detail_label_sale">Asking price</string>
     <string name="search_offline">You're offline. Showing the homes saved on this device; updates arrive when you're back.</string>
     <string name="search_sorted_recent">Newest first</string>
     <plurals name="search_listings_count">
@@ -338,7 +345,7 @@
     </plurals>
     <string name="map_close_preview">Close</string>
     <string name="evaluation_status">Status</string>
-    <string name="evaluation_rating">Your rating</string>
+    <string name="evaluation_rating">My rating</string>
     <string name="evaluation_comments">Comments</string>
     <string name="evaluation_send">Send comment</string>
     <string name="evaluation_empty">No comments yet.</string>
@@ -347,6 +354,9 @@
     <string name="evaluation_invalid">Comments must be at most 2,000 characters.</string>
     <string name="evaluation_stars">%1$d of 5 stars</string>
     <string name="evaluation_policy">Comments cannot be edited. You can delete your own.</string>
+    <string name="evaluation_comment_placeholder">Write a comment…</string>
+    <string name="evaluation_member_rating">%1$s · %2$d out of 5 stars</string>
+    <string name="evaluation_personal">Only yours</string>
     <string name="status_new">New</string>
     <string name="status_interested">Interested</string>
     <string name="status_want_visit">Want to visit</string>

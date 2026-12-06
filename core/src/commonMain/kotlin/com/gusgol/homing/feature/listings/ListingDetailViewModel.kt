@@ -44,6 +44,7 @@ data class ListingDetail(
     val editedBy: Person?,
     /** Null until someone set the status. */
     val statusBy: Person? = null,
+    val searchName: String? = null,
 )
 
 data class ListingDetailUiState(
@@ -71,10 +72,10 @@ class ListingDetailViewModel(
     val detail: StateFlow<LoadState<ListingDetail?>> =
         retryableState(retries) {
             // The Search and its members only add permissions and names; the listing works without them.
-            val owner = searches.search(searchId).catch { emit(null) }.onStart { emit(null) }
+            val searchDetails = searches.search(searchId).catch { emit(null) }.onStart { emit(null) }
             val members =
                 memberships.members(searchId).catch { emit(emptyList()) }.onStart { emit(emptyList()) }
-            combine(listings.listing(searchId, listingId), owner, members) { listing, search, people ->
+            combine(listings.listing(searchId, listingId), searchDetails, members) { listing, search, people ->
                 listing?.let {
                     ListingDetail(
                         listing = it,
@@ -82,6 +83,7 @@ class ListingDetailViewModel(
                         addedBy = person(it.source.capturedBy, userId, people),
                         editedBy = it.updatedBy?.let { uid -> person(uid, userId, people) },
                         statusBy = it.statusUpdatedBy?.let { uid -> person(uid, userId, people) },
+                        searchName = search?.name,
                     )
                 }
             }
