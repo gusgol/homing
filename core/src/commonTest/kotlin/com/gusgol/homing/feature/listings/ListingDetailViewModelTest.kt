@@ -12,18 +12,24 @@ import com.gusgol.homing.core.domain.listing.listing
 import com.gusgol.homing.core.domain.search.FakeMembershipRepository
 import com.gusgol.homing.core.domain.search.FakeSearchRepository
 import com.gusgol.homing.core.domain.search.MemberRole
+import com.gusgol.homing.core.domain.search.MembershipRepository
 import com.gusgol.homing.core.domain.search.SearchMember
 import com.gusgol.homing.core.domain.search.search
 import com.gusgol.homing.ui.LoadState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -33,6 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ListingDetailViewModelTest {
@@ -144,6 +151,56 @@ class ListingDetailViewModelTest {
             advanceUntilIdle()
             assertNull(vm.ready())
         }
+
+    @Test
+    fun detailAndEvaluationShareOneMembersListenerAndStopWhenIdle() =
+        runTest(dispatcher) {
+            val countingMemberships = CountingMembershipRepository(memberships)
+            val detailVm =
+                ListingDetailViewModel("s1", "l1", "alice", listings, FakeEvaluations, searches, countingMemberships)
+            val evaluationVm =
+                ListingEvaluationViewModel(
+                    "s1",
+                    "l1",
+                    "alice",
+                    FakeEvaluations,
+                    countingMemberships,
+                    sharedMembers = detailVm.members,
+                )
+            runCurrent()
+            // Neither ViewModel subscribes before UI collects (WhileSubscribed is not defeated by init).
+            assertEquals(0, countingMemberships.subscriptions)
+            assertEquals(0, countingMemberships.active)
+
+            val detailJob = detailVm.detail.launchIn(backgroundScope)
+            val evaluationJob = evaluationVm.evaluation.launchIn(backgroundScope)
+            runCurrent()
+            assertEquals(1, countingMemberships.subscriptions)
+            assertEquals(1, countingMemberships.active)
+            assertEquals(Person.Member("Bob"), detailVm.ready()?.addedBy)
+
+            // Cancelling UI collection stops the shared members listener after the stop timeout.
+            detailJob.cancel()
+            evaluationJob.cancel()
+            advanceTimeBy(6.seconds)
+            runCurrent()
+            assertEquals(0, countingMemberships.active)
+        }
+}
+
+private class CountingMembershipRepository(
+    private val delegate: MembershipRepository,
+) : MembershipRepository by delegate {
+    var subscriptions = 0
+    var active = 0
+
+    override fun members(searchId: String): Flow<List<SearchMember>> =
+        delegate
+            .members(searchId)
+            .onStart {
+                subscriptions++
+                active++
+            }.onCompletion { active-- }
 }
 
 private object FakeEvaluations : EvaluationRepository {

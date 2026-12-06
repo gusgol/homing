@@ -2,7 +2,7 @@ import { addAbortSignal } from 'node:stream';
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { onDocumentDeleted, onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { defineString } from 'firebase-functions/params';
+import { defineString, projectID } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
 import { getStorage } from 'firebase-admin/storage';
 import { cleanUpListing } from './cleanup.js';
@@ -94,7 +94,7 @@ export const extractListingFacts = onDocumentWritten(
       claimed = true;
       const ai = aiExtraction.value() === 'vertex'
         ? vertexModel({
-            project: process.env.GCLOUD_PROJECT ?? '',
+            project: projectID.value() || process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || '',
             location: aiLocation.value(),
             model: aiModel.value(),
             onCall: () => { modelCalls++; },

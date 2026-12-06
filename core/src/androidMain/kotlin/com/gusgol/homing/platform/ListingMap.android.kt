@@ -2,6 +2,7 @@ package com.gusgol.homing.platform
 
 import android.content.pm.PackageManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +12,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
@@ -24,7 +27,7 @@ import com.gusgol.homing.core.domain.listing.GeoPoint
 import com.gusgol.homing.core.domain.listing.MapPin
 
 private const val SINGLE_PIN_ZOOM = 15f
-private const val FIT_PADDING_PX = 160
+private val FIT_PADDING = 56.dp
 
 @Composable
 actual fun NativeListingMap(
@@ -35,17 +38,20 @@ actual fun NativeListingMap(
 ) {
     val camera = rememberCameraPositionState()
     val click by rememberUpdatedState(onPinClick)
+    var mapLoaded by remember { mutableStateOf(false) }
     var fitted by rememberSaveable { mutableStateOf(false) }
+    val fitPaddingPx = with(LocalDensity.current) { FIT_PADDING.roundToPx() }
+    LaunchedEffect(mapLoaded, pins) {
+        if (mapLoaded && !fitted && pins.isNotEmpty()) {
+            camera.move(fitAll(pins, fitPaddingPx))
+            fitted = true
+        }
+    }
     GoogleMap(
         modifier = modifier,
         cameraPositionState = camera,
         uiSettings = MapUiSettings(mapToolbarEnabled = false, zoomControlsEnabled = false),
-        onMapLoaded = {
-            if (!fitted && pins.isNotEmpty()) {
-                camera.move(fitAll(pins))
-                fitted = true
-            }
-        },
+        onMapLoaded = { mapLoaded = true },
     ) {
         pins.forEach { pin ->
             key(pin.key) {
@@ -73,13 +79,15 @@ private fun MapPin.toLatLngPoint() = position.toLatLng()
 
 private fun GeoPoint.toLatLng() = LatLng(latitude, longitude)
 
-private fun fitAll(pins: List<MapPin>) =
-    if (pins.size == 1) {
-        CameraUpdateFactory.newLatLngZoom(pins.single().toLatLngPoint(), SINGLE_PIN_ZOOM)
-    } else {
-        val bounds = LatLngBounds.builder().apply { pins.forEach { include(it.toLatLngPoint()) } }.build()
-        CameraUpdateFactory.newLatLngBounds(bounds, FIT_PADDING_PX)
-    }
+private fun fitAll(
+    pins: List<MapPin>,
+    paddingPx: Int,
+) = if (pins.size == 1) {
+    CameraUpdateFactory.newLatLngZoom(pins.single().toLatLngPoint(), SINGLE_PIN_ZOOM)
+} else {
+    val bounds = LatLngBounds.builder().apply { pins.forEach { include(it.toLatLngPoint()) } }.build()
+    CameraUpdateFactory.newLatLngBounds(bounds, paddingPx)
+}
 
 /** The key comes from local.properties or MAPS_API_KEY at build time and may be absent (README). */
 @Composable

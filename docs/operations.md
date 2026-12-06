@@ -54,7 +54,8 @@ versioning and retention settings before promising permanent erasure.
 ## Rollout and local verification
 
 Register the Android signing fingerprints and Play Integrity provider, plus the iOS bundle IDs with
-DeviceCheck, in Firebase App Check. A debug iOS simulator can use a privately registered debug token.
+DeviceCheck, in Firebase App Check. Debug Android builds and debug iOS simulators use the debug provider
+and can register a private debug token in the Firebase console.
 Deploy compatible apps first, inspect App Check request metrics, then enforce App Check on Firestore
 and Storage in the Firebase console. The callables require App Check in deployed environments.
 Allow Storage Rules to read Firestore in the console when prompted. Deploy the Rules and indexes

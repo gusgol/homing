@@ -146,14 +146,17 @@ key to store.
 
 ## 8. App Check (before inviting anyone outside the household)
 
-**Unlocks:** protection against scripted abuse of Firestore, Storage and Functions. It is planned with
-the operations work (#13). The code needs native adapters (ADR 0001), and an agent will ask before
-enforcing it.
+**Unlocks:** protection against scripted abuse of Firestore, Storage and Functions. Native adapters are
+wired (ADR 0011); deletion callables already enforce App Check in deployed environments, while emulator
+builds skip attestation.
 
-- Android: Firebase console → *App Check* → register the Android app with **Play Integrity**. Needs
-  the app in a Play Console project (step 10).
-- iOS: register the iOS app with **App Attest**. Needs the Apple team (step 7).
-- Only turn on **Enforce** after the app versions that send App Check tokens are in use.
+- Android: Firebase console → *App Check* → register the Android app with **Play Integrity** (for release
+  builds; needs the app in a Play Console project, step 10). Debug builds (`devDebug`) use the App Check
+  debug provider — register the debug token printed in Logcat under *Manage debug tokens* in the console.
+- iOS: register the iOS app with **DeviceCheck** (ADR 0011; needs the Apple team, step 7). Simulator
+  debug builds use the App Check debug provider — register the debug token in the console.
+- Only turn on **Enforce** for Firestore and Storage after the app versions that send App Check tokens
+  are in use. See [docs/operations.md](operations.md) for rollout details.
 
 ## 9. Production Firebase project (#14)
 
@@ -213,6 +216,6 @@ then clean up.
 | 5 | AI extraction | optional |
 | 6 | Android Maps key | to do (blocks closing #10) |
 | 7 | Apple team / App Groups | to do for devices |
-| 8 | App Check | later (#13) |
+| 8 | App Check | adapters wired; console setup to do |
 | 9 | Prod Firebase project | later (#14) |
 | 10 | Store accounts + signing | later (#14) |

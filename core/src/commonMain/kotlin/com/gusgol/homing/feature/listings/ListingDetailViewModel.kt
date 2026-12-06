@@ -13,12 +13,18 @@ import com.gusgol.homing.core.domain.search.SearchMember
 import com.gusgol.homing.core.domain.search.SearchRepository
 import com.gusgol.homing.ui.LoadState
 import com.gusgol.homing.ui.retryableState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -68,12 +74,21 @@ class ListingDetailViewModel(
 ) : ViewModel() {
     private val retries = MutableStateFlow(0)
 
+    private val sourceImageLoader = SourceImageLoader(viewModelScope, listings)
+    val sourceImage: StateFlow<SourceImage> = sourceImageLoader.state
+
+    /** Shared across detail and evaluation ViewModels so the screen opens one members listener. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal val members: Flow<List<SearchMember>> =
+        retries
+            .flatMapLatest {
+                memberships.members(searchId).catch { emit(emptyList()) }.onStart { emit(emptyList()) }
+            }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(0L), replay = 1)
+
     val detail: StateFlow<LoadState<ListingDetail?>> =
         retryableState(retries) {
             // The Search and its members only add permissions and names; the listing works without them.
             val owner = searches.search(searchId).catch { emit(null) }.onStart { emit(null) }
-            val members =
-                memberships.members(searchId).catch { emit(emptyList()) }.onStart { emit(emptyList()) }
             combine(listings.listing(searchId, listingId), owner, members) { listing, search, people ->
                 listing?.let {
                     ListingDetail(
@@ -84,22 +99,11 @@ class ListingDetailViewModel(
                         statusBy = it.statusUpdatedBy?.let { uid -> person(uid, userId, people) },
                     )
                 }
-            }
+            }.onEach { loaded -> loaded?.let { sourceImageLoader.loadOnce(it.listing) } }
         }
 
     private val mutableState = MutableStateFlow(ListingDetailUiState())
     val state: StateFlow<ListingDetailUiState> = mutableState.asStateFlow()
-
-    private val sourceImageLoader = SourceImageLoader(viewModelScope, listings)
-    val sourceImage: StateFlow<SourceImage> = sourceImageLoader.state
-
-    init {
-        viewModelScope.launch {
-            detail.collect { loaded ->
-                (loaded as? LoadState.Ready)?.value?.let { sourceImageLoader.loadOnce(it.listing) }
-            }
-        }
-    }
 
     fun now(): Instant = clock.now()
 

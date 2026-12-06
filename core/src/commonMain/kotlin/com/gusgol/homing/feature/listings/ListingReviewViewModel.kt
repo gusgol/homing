@@ -21,6 +21,7 @@ import com.gusgol.homing.ui.retryableState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -78,7 +79,6 @@ class ListingReviewViewModel(
     val fields: Map<ReviewField, TextFieldState> = ReviewField.entries.associateWith { TextFieldState() }
 
     private val retries = MutableStateFlow(0)
-    val listing: StateFlow<LoadState<Listing?>> = retryableState(retries) { listings.listing(searchId, listingId) }
 
     private val mutableState = MutableStateFlow(ReviewUiState())
     val state: StateFlow<ReviewUiState> = mutableState.asStateFlow()
@@ -86,15 +86,15 @@ class ListingReviewViewModel(
     private val sourceImageLoader = SourceImageLoader(viewModelScope, listings)
     val sourceImage: StateFlow<SourceImage> = sourceImageLoader.state
 
-    init {
-        viewModelScope.launch {
-            listing.collect { loaded ->
-                val value = (loaded as? LoadState.Ready)?.value ?: return@collect
-                fillFrom(value)
-                sourceImageLoader.loadOnce(value)
+    val listing: StateFlow<LoadState<Listing?>> =
+        retryableState(retries) {
+            listings.listing(searchId, listingId).onEach { value ->
+                if (value != null) {
+                    fillFrom(value)
+                    sourceImageLoader.loadOnce(value)
+                }
             }
         }
-    }
 
     /** Tries the original image again after a failure. */
     fun loadSourceImage() {

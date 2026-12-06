@@ -59,6 +59,26 @@ internal class FirestoreEvaluationRepository(
                 }
             }.catch { throw DataException(it.toDataError(), it) }
 
+    override fun myRating(
+        searchId: String,
+        listingId: String,
+        uid: String,
+    ): Flow<Int?> =
+        listing(searchId, listingId)
+            .collection(RATINGS)
+            .document(uid)
+            .snapshots
+            .map { snapshot ->
+                if (!snapshot.exists) {
+                    null
+                } else {
+                    snapshot
+                        .data(RatingFields.serializer(), ServerTimestampBehavior.ESTIMATE)
+                        .stars
+                        .takeIf(Rating::isValid)
+                }
+            }.catch { throw DataException(it.toDataError(), it) }
+
     override suspend fun rate(
         searchId: String,
         listingId: String,

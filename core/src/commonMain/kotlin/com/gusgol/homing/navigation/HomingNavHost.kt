@@ -369,19 +369,20 @@ fun SignedInNavHost(
                         )
                     }
                     entry<ListingDetailDestination> { key ->
+                        val detailViewModel =
+                            viewModel {
+                                ListingDetailViewModel(
+                                    key.searchId,
+                                    key.listingId,
+                                    user.uid,
+                                    listings,
+                                    evaluations,
+                                    searches,
+                                    memberships,
+                                )
+                            }
                         ListingDetailScreen(
-                            viewModel =
-                                viewModel {
-                                    ListingDetailViewModel(
-                                        key.searchId,
-                                        key.listingId,
-                                        user.uid,
-                                        listings,
-                                        evaluations,
-                                        searches,
-                                        memberships,
-                                    )
-                                },
+                            viewModel = detailViewModel,
                             evaluationViewModel =
                                 viewModel {
                                     ListingEvaluationViewModel(
@@ -390,6 +391,7 @@ fun SignedInNavHost(
                                         user.uid,
                                         evaluations,
                                         memberships,
+                                        sharedMembers = detailViewModel.members,
                                     )
                                 },
                             onBack = { backStack.back() },
