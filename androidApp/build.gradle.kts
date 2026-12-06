@@ -19,6 +19,8 @@ val mapsApiKey: String =
         }
         ?: ""
 
+val distributionKeystore = providers.environmentVariable("HOMING_ANDROID_KEYSTORE_PATH")
+
 android {
     namespace = "com.gusgol.homing"
     compileSdk {
@@ -45,7 +47,7 @@ android {
             libs.versions.android.targetSdk
                 .get()
                 .toInt()
-        versionCode = 1
+        versionCode = providers.gradleProperty("homing.android.versionCode").map(String::toInt).getOrElse(1)
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // 10.0.2.2 is the host machine as seen from the Android emulator.
@@ -53,12 +55,23 @@ android {
         manifestPlaceholders["mapsApiKey"] = mapsApiKey
     }
 
+    val devDistributionSigning =
+        distributionKeystore.orNull?.let { path ->
+            signingConfigs.create("devDistribution") {
+                storeFile = file(path)
+                storePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").get()
+            }
+        }
+
     // One Firebase project per environment. Each flavor needs src/<flavor>/google-services.json (gitignored).
     flavorDimensions += "env"
     productFlavors {
         create("dev") {
             dimension = "env"
             applicationIdSuffix = ".dev"
+            if (devDistributionSigning != null) signingConfig = devDistributionSigning
         }
         create("prod") {
             // No prod Firebase project yet (tracked with the release work in #14).

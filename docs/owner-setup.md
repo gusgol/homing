@@ -63,6 +63,25 @@ firebase deploy --only functions --project gusgol-homing-dev
 If the deploy asks to enable APIs (Cloud Functions, Cloud Build, Artifact Registry, Eventarc, Cloud Run),
 answer yes.
 
+### Android App Distribution and Functions CI
+
+The [Firebase dev release workflow](ci.md#firebase-dev-releases) uses a Google Cloud service
+account, `homing-firebase-ci@gusgol-homing-dev.iam.gserviceaccount.com`. Set up GitHub Workload
+Identity Federation with the `homing-github` pool and `github` provider. Trust pushes to
+`refs/heads/main` from repository ID `1482610195` only. Grant the federated principal Workload
+Identity User on the CI account, the CI account Cloud Functions Admin and Firebase App
+Distribution Admin on the dev project, and Service Account User on the Functions runtime and
+Cloud Build accounts it needs. See [Google Cloud federation setup](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)
+and [Cloud Functions IAM roles](https://docs.cloud.google.com/functions/docs/reference/iam/roles).
+
+Set the GitHub Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and
+`ANDROID_KEY_PASSWORD`, and the variable `ANDROID_KEY_ALIAS`. Keep the App Distribution
+keystore outside Git and keep a backup. To enable the map in distributed builds, set the optional
+`MAPS_API_KEY` secret and register the distribution certificate fingerprint (see step 6).
+The job downloads the dev Android Firebase configuration
+with its short-lived credentials. Manage recipients in the existing **Testers** group with alias
+`testers`. See [Firebase App Distribution](https://firebase.google.com/docs/app-distribution/android/distribute-cli).
+
 ## 5. Optional: turn on AI extraction (Gemini on Vertex AI)
 
 **Unlocks:**
