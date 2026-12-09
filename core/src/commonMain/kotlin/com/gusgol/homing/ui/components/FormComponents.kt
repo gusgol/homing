@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.gusgol.homing.core.designsystem.component.HomingFormField
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.FieldError
@@ -71,7 +72,6 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Forms stay a readable width on tablets (spec: centered column at >= 600dp). */
 private val FormMaxWidth = 480.dp
-private val ButtonHeight = 52.dp
 
 /** Back button and wordmark over a title, body, and form column; the footer stays above the keyboard. */
 @Composable
@@ -152,26 +152,10 @@ private fun FormTopBar(onBack: () -> Unit) {
     }
 }
 
-/** Home glyph plus "Homing", as in the Stitch headers. */
 @Composable
 internal fun HomingWordmark(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterXs),
-    ) {
-        Icon(
-            HomingIcons.Home,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = stringResource(Res.string.app_name),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
+    com.gusgol.homing.core.designsystem.component
+        .HomingWordmark(stringResource(Res.string.app_name), modifier)
 }
 
 @Composable
@@ -180,7 +164,7 @@ internal fun HomingTextField(
     onEdited: () -> Unit,
     label: String,
     placeholder: String,
-    leadingIcon: ImageVector,
+    leadingIcon: ImageVector? = null,
     error: FieldError?,
     keyboardType: KeyboardType,
     imeAction: ImeAction,
@@ -199,93 +183,26 @@ internal fun HomingTextField(
     /** A quiet line under the field (for example, where its value came from); errors take its place. */
     hint: String? = null,
 ) {
-    val colors =
-        OutlinedTextFieldDefaults.colors(
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    val modifier =
-        Modifier
-            .fillMaxWidth()
-            .then(if (contentType != null) Modifier.semantics { this.contentType = contentType } else Modifier)
-    val keyboardOptions =
-        KeyboardOptions(
-            keyboardType = keyboardType,
-            imeAction = imeAction,
-            autoCorrectEnabled = autoCorrect,
-            capitalization = capitalization,
-        )
-    val onKeyboardAction = onImeAction?.let { action -> KeyboardActionHandler { action() } }
-    // Runs on every user edit; used to clear stale errors without copying text into UI state.
-    val editObserver = remember(onEdited) { InputTransformation { onEdited() } }
-    val placeholderText: @Composable () -> Unit = { Text(placeholder) }
-    val leading: @Composable () -> Unit = { Icon(leadingIcon, contentDescription = null) }
-    val supporting: (@Composable () -> Unit)? =
-        when {
-            error != null -> {
-                { Text(stringResource(error.stringRes())) }
-            }
-
-            hint != null -> {
-                { Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-
-            else -> {
-                null
-            }
-        }
-
-    Column(verticalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterXs)) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            labelAction?.invoke()
-        }
-        if (password == null) {
-            OutlinedTextField(
-                state = state,
-                modifier = modifier,
-                enabled = enabled,
-                lineLimits =
-                    if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(3, 6),
-                inputTransformation = editObserver,
-                placeholder = placeholderText,
-                leadingIcon = leading,
-                isError = error != null,
-                supportingText = supporting,
-                keyboardOptions = keyboardOptions,
-                onKeyboardAction = onKeyboardAction,
-                shape = MaterialTheme.shapes.small,
-                textStyle = MaterialTheme.typography.bodyLarge,
-                colors = colors,
-            )
-        } else {
-            OutlinedSecureTextField(
-                state = state,
-                modifier = modifier,
-                enabled = enabled,
-                inputTransformation = editObserver,
-                textObfuscationMode =
-                    if (password.visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
-                placeholder = placeholderText,
-                leadingIcon = leading,
-                trailingIcon = { PasswordVisibilityButton(password) },
-                isError = error != null,
-                supportingText = supporting,
-                keyboardOptions = keyboardOptions,
-                onKeyboardAction = onKeyboardAction,
-                shape = MaterialTheme.shapes.small,
-                textStyle = MaterialTheme.typography.bodyLarge,
-                colors = colors,
-            )
-        }
-    }
+    HomingFormField(
+        state = state,
+        onEdited = onEdited,
+        label = label,
+        placeholder = placeholder,
+        leadingIcon = leadingIcon,
+        error = error?.let { stringResource(it.stringRes()) },
+        keyboardType = keyboardType,
+        imeAction = imeAction,
+        contentType = contentType,
+        onImeAction = onImeAction,
+        enabled = enabled,
+        passwordVisible = password?.visible,
+        trailingIcon = password?.let { { PasswordVisibilityButton(it) } },
+        labelAction = labelAction,
+        singleLine = singleLine,
+        autoCorrect = autoCorrect,
+        capitalization = capitalization,
+        hint = hint,
+    )
 }
 
 @Composable
@@ -303,47 +220,6 @@ internal class PasswordToggle(
     val visible: Boolean,
     val onToggle: () -> Unit,
 )
-
-@Composable
-internal fun PrimaryActionButton(
-    text: String,
-    onClick: () -> Unit,
-    loading: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    Button(
-        onClick = onClick,
-        enabled = !loading,
-        shape = CircleShape,
-        modifier = modifier.fillMaxWidth().height(ButtonHeight),
-    ) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = LocalContentColor.current,
-            )
-        } else {
-            Text(text, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-@Composable
-internal fun SecondaryActionButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = CircleShape,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.fillMaxWidth().height(ButtonHeight),
-    ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-    }
-}
 
 /** Announced to screen readers; fades with the state-change motion token. */
 @Composable
@@ -366,7 +242,7 @@ internal fun MessageBanner(
         Surface(
             color = if (isError) colors.errorContainer else colors.secondaryContainer,
             contentColor = if (isError) colors.onErrorContainer else colors.onSecondaryContainer,
-            shape = MaterialTheme.shapes.small,
+            shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(

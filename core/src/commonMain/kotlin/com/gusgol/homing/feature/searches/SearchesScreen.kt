@@ -15,12 +15,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FabPosition
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,6 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gusgol.homing.core.designsystem.component.MediaCard
+import com.gusgol.homing.core.designsystem.component.PrimaryActionButton
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.designsystem.theme.homingCardShadow
@@ -66,9 +69,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.Instant
-
-/** Room for the extended FAB below the last card. */
-private val FabClearance = 96.dp
 
 /** Readable column on tablets (spec: centered max width at >= 600dp). */
 private val ContentMaxWidth = 640.dp
@@ -111,23 +111,19 @@ internal fun SearchesContent(
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface,
-        floatingActionButtonPosition = FabPosition.Center,
-        floatingActionButton = {
-            // Hidden until the list loads, so it never competes with the error retry.
+        bottomBar = {
             if (state is LoadState.Ready) {
-                ExtendedFloatingActionButton(
-                    onClick = onCreateSearch,
-                    shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    icon = { Icon(HomingIcons.Add, contentDescription = null) },
-                    text = {
-                        Text(
-                            stringResource(Res.string.searches_create),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    },
-                )
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    PrimaryActionButton(
+                        text = stringResource(Res.string.searches_create),
+                        onClick = onCreateSearch,
+                        modifier =
+                            Modifier
+                                .widthIn(
+                                    max = ContentMaxWidth,
+                                ).padding(horizontal = spacing.pageMargin, vertical = spacing.gutterMd),
+                    )
+                }
             }
         },
     ) { padding ->
@@ -149,7 +145,6 @@ internal fun SearchesContent(
                                 title = stringResource(Res.string.searches_empty_title),
                                 body = stringResource(Res.string.searches_empty_body),
                                 icon = HomingIcons.Home,
-                                modifier = Modifier.padding(bottom = FabClearance),
                             )
                         } else {
                             LazyColumn(
@@ -158,7 +153,7 @@ internal fun SearchesContent(
                                         start = spacing.pageMargin,
                                         end = spacing.pageMargin,
                                         top = spacing.gutterSm,
-                                        bottom = FabClearance,
+                                        bottom = spacing.gutterMd,
                                     ),
                                 verticalArrangement = Arrangement.spacedBy(spacing.cardGap),
                             ) {
@@ -181,33 +176,29 @@ private fun SearchesHeader(
     onOpenInvite: () -> Unit,
 ) {
     val spacing = HomingTheme.spacing
-    Column(modifier = Modifier.padding(horizontal = spacing.pageMargin, vertical = spacing.gutterMd)) {
-        Text(
-            text = greeting(displayName, now),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(Res.string.searches_title),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(top = spacing.gutterXs).semantics { heading() },
-        )
-        Text(
-            text = stringResource(Res.string.searches_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = spacing.gutterXs),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.pageMargin, vertical = spacing.gutterMd),
+        horizontalArrangement = Arrangement.spacedBy(spacing.gutterSm),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.gutterXs)) {
             Text(
-                text = stringResource(Res.string.searches_invite_prompt),
+                greeting(displayName, now),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = onOpenInvite) {
-                Text(stringResource(Res.string.searches_open_invite), style = MaterialTheme.typography.labelLarge)
-            }
+            Text(
+                stringResource(Res.string.searches_title),
+                style = MaterialTheme.typography.headlineLarge,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                stringResource(Res.string.searches_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedIconButton(onClick = onOpenInvite) {
+            Icon(HomingIcons.Mail, contentDescription = stringResource(Res.string.searches_open_invite))
         }
     }
 }
@@ -258,34 +249,17 @@ private fun SearchCard(
     onClick: () -> Unit,
 ) {
     val spacing = HomingTheme.spacing
-    val shape = MaterialTheme.shapes.large
-    Card(
+    MediaCard(
         onClick = onClick,
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth().homingCardShadow(shape),
-    ) {
-        Box(
-            modifier = Modifier.fillMaxWidth().height(120.dp).padding(spacing.gutterSm),
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(HomingIcons.Home, contentDescription = null, modifier = Modifier.size(36.dp))
-                }
-            }
+        media = {
             UpdatedBadge(
                 text = updatedAgo(search.updatedAt, now),
                 modifier = Modifier.align(Alignment.TopStart).padding(spacing.gutterSm),
             )
-        }
+        },
+    ) {
         Column(
-            modifier = Modifier.padding(start = spacing.gutterMd, end = spacing.gutterMd, bottom = spacing.gutterMd),
+            modifier = Modifier.fillMaxWidth().padding(spacing.gutterMd),
             verticalArrangement = Arrangement.spacedBy(spacing.gutterXs),
         ) {
             Text(
@@ -304,6 +278,10 @@ private fun SearchCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(top = spacing.gutterSm),
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.gutterXs),

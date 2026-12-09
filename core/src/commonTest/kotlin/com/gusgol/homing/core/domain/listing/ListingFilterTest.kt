@@ -20,6 +20,15 @@ class ListingFilterTest {
         assertEquals(all, filterListings(all, ListingFilter(), emptyMap()))
     }
 
+    @Test fun textSearchCombinesWithFilters() {
+        val home = listing("home", facts = ListingFacts(neighborhood = "Petrópolis", bedrooms = 2))
+        val feed = listOf(home, missing)
+        val query = ListingFilter(query = "  PETRÓ  ")
+        assertEquals(listOf(home), filterListings(feed, query, emptyMap()))
+        assertEquals(emptyList(), filterListings(feed, query.copy(bedrooms = 3), emptyMap()))
+        assertEquals(feed, filterListings(feed, ListingFilter(query = " "), emptyMap()))
+    }
+
     @Test fun sortingPutsUnknownValuesLast() {
         assertEquals(listOf(b, a, missing), filterListings(all, ListingFilter(sort = ListingSort.Price), emptyMap()))
         assertEquals(listOf(a, b, missing), filterListings(all, ListingFilter(sort = ListingSort.Area), emptyMap()))

@@ -11,7 +11,7 @@
     <string name="profile_setup_retry">Tentar novamente</string>
 
     <!-- Welcome -->
-    <string name="welcome_title">Encontre seu próximo lar, juntos.</string>
+    <string name="welcome_title">Encontre seu\npróximo lar, juntos.</string>
     <string name="welcome_body">Reúna anúncios de portais, Instagram e WhatsApp em um espaço compartilhado para comparar imóveis, explorar bairros e decidir sem pressa.</string>
     <string name="welcome_get_started">Começar</string>
     <string name="welcome_have_account">Já tenho uma conta</string>
@@ -281,9 +281,9 @@
         <item quantity="one">%1$d vaga</item>
         <item quantity="other">%1$d vagas</item>
     </plurals>
-    <string name="detail_edit">Editar</string>
+    <string name="detail_edit">Editar dados</string>
     <string name="detail_more">Mais opções</string>
-    <string name="detail_open_listing">Abrir anúncio</string>
+    <string name="detail_open_listing">Abrir anúncio original</string>
     <string name="detail_delete">Excluir imóvel</string>
     <string name="detail_delete_title">Excluir este imóvel?</string>
     <string name="detail_delete_body">Ele sai da busca para todos os participantes, junto com a imagem original, as avaliações e os comentários. Não dá para desfazer.</string>
@@ -292,7 +292,7 @@
     <string name="detail_photos">Fotos do anúncio</string>
     <string name="detail_photo">Foto %1$d de %2$d</string>
     <string name="detail_section_description">Descrição</string>
-    <string name="detail_section_source">Origem</string>
+    <string name="detail_section_source">Fonte original</string>
     <string name="detail_type_sale">À venda</string>
     <string name="detail_type_rent">Para alugar</string>
     <string name="detail_per_month">%1$s/mês</string>
@@ -324,6 +324,13 @@
     <string name="detail_label_condo">Condomínio</string>
     <string name="detail_label_iptu">IPTU</string>
     <string name="detail_label_area">Área privativa</string>
+    <string name="detail_description_less">Mostrar menos</string>
+    <string name="detail_description_more">Ler descrição completa</string>
+    <string name="detail_photo_counter">%1$d / %2$d</string>
+    <string name="detail_share">Compartilhar anúncio original</string>
+    <string name="detail_change_status">Alterar status</string>
+    <string name="detail_label_rent">Valor do aluguel</string>
+    <string name="detail_label_sale">Valor de venda</string>
     <string name="search_offline">Sem conexão. Mostrando os imóveis salvos neste aparelho; as novidades chegam quando voltar.</string>
     <string name="search_sorted_recent">Mais recentes primeiro</string>
     <plurals name="search_listings_count">
@@ -347,7 +354,7 @@
     </plurals>
     <string name="map_close_preview">Fechar</string>
     <string name="evaluation_status">Situação</string>
-    <string name="evaluation_rating">Sua avaliação</string>
+    <string name="evaluation_rating">Minha avaliação</string>
     <string name="evaluation_comments">Comentários</string>
     <string name="evaluation_send">Enviar comentário</string>
     <string name="evaluation_empty">Ainda não há comentários.</string>
@@ -356,12 +363,15 @@
     <string name="evaluation_invalid">O comentário deve ter até 2.000 caracteres.</string>
     <string name="evaluation_stars">%1$d de 5 estrelas</string>
     <string name="evaluation_policy">Comentários não podem ser editados. Você pode excluir os seus.</string>
+    <string name="evaluation_comment_placeholder">Escreva um comentário…</string>
+    <string name="evaluation_member_rating">%1$s · %2$d de 5 estrelas</string>
+    <string name="evaluation_personal">Só sua</string>
     <string name="status_new">Novo</string>
     <string name="status_interested">Interessado</string>
     <string name="status_want_visit">Quero visitar</string>
     <string name="status_visited">Visitado</string>
     <string name="status_rejected">Descartado</string>
-    <string name="filter_title">Filtros e ordenação</string>
+    <string name="filter_title">Filtros</string>
     <string name="filter_reset">Limpar filtros</string>
     <string name="filter_apply">Aplicar</string>
     <string name="filter_empty">Nenhum imóvel corresponde aos filtros.</string>
@@ -382,4 +392,8 @@
     <string name="filter_area">Menor área</string>
     <string name="filter_rating">Minha avaliação</string>
     <string name="filter_active">Filtros ativos</string>
+    <string name="sign_up_consent">Concordo com os Termos de Uso e a Política de Privacidade do Homing.</string>
+    <string name="sign_up_consent_required">Para criar sua conta, aceite os termos e a política de privacidade.</string>
+    <string name="listings_search">Buscar bairro ou imóvel</string>
+    <string name="listing_card_condo">Cond. %1$s/mês</string>
 </resources>

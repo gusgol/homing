@@ -20,7 +20,9 @@ password reset by email.
 - Google sign-in is not shipped yet. It needs native SDKs on both platforms (Credential Manager on Android,
   GoogleSignIn on iOS), OAuth clients, SHA fingerprints, and a URL scheme. Following the issue, the button is
   left out until that flow works end to end. Sign in with Apple is out of scope (no Apple developer setup yet).
-- The terms checkbox from the design is left out because no Terms of Use or Privacy Policy exist yet.
+- Updated 2026-12-07: email/password registration requires explicit acceptance of the Terms of Use and
+  Privacy Policy. The checkbox starts unchecked. The approved documents must be accessible from the
+  registration form before release.
 - Anonymous Firebase sessions are not Homing accounts: the auth adapter reports them as signed out.
 
 **Session model** (`core.domain.auth.AuthSession`): one app-scoped state machine derived reactively from the

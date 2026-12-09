@@ -54,6 +54,8 @@ object HomingIcons {
 
     val Home: ImageVector by lazy { icon("Home", "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z") }
 
+    val Send: ImageVector by lazy { icon("Send", "M2,21l21,-9L2,3v7l15,2 -15,2z", autoMirror = true) }
+
     val Mail: ImageVector by lazy {
         icon(
             "Mail",

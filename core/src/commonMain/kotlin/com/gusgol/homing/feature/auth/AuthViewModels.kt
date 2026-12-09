@@ -60,6 +60,9 @@ class SignInViewModel(
 }
 
 data class SignUpUiState(
+    val confirmationVisible: Boolean = false,
+    val consentAccepted: Boolean = false,
+    val showConsentError: Boolean = false,
     val passwordVisible: Boolean = false,
     val nameError: FieldError? = null,
     val emailError: FieldError? = null,
@@ -79,6 +82,12 @@ class SignUpViewModel(
     private val mutableState = MutableStateFlow(SignUpUiState())
     val state: StateFlow<SignUpUiState> = mutableState.asStateFlow()
 
+    fun onToggleConfirmationVisibility() =
+        mutableState.update { it.copy(confirmationVisible = !it.confirmationVisible) }
+
+    fun onConsentChanged(accepted: Boolean) =
+        mutableState.update { it.copy(consentAccepted = accepted, showConsentError = false) }
+
     fun onNameEdited() = mutableState.update { it.copy(nameError = null, error = null) }
 
     fun onEmailEdited() = mutableState.update { it.copy(emailError = null, error = null) }
@@ -97,12 +106,14 @@ class SignUpViewModel(
         val password = password.text.toString()
         val validated =
             current.copy(
+                showConsentError = !current.consentAccepted,
                 nameError = CredentialValidation.displayName(name),
                 emailError = CredentialValidation.email(email),
                 passwordError = CredentialValidation.newPassword(password),
                 confirmationError = CredentialValidation.passwordConfirmation(password, confirmation.text.toString()),
             )
-        if (listOfNotNull(
+        if (validated.showConsentError ||
+            listOfNotNull(
                 validated.nameError,
                 validated.emailError,
                 validated.passwordError,

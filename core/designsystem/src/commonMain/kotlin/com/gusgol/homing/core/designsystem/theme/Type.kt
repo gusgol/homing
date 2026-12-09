@@ -79,7 +79,8 @@ internal fun homingTypography(
         titleLarge = style(display, 20, FontWeight.SemiBold, 26, -0.1),
         titleMedium = style(text, 16, FontWeight.SemiBold, 22, 0.0),
         titleSmall = defaults.titleSmall.copy(fontFamily = text),
-        bodyLarge = style(text, 16, FontWeight.Normal, 24, 0.0),
+        // Material 3 interpolates this with bodySmall, whose letter spacing uses sp.
+        bodyLarge = style(text, 16, FontWeight.Normal, 24, 0.0).copy(letterSpacing = 0.sp),
         bodyMedium = style(text, 14, FontWeight.Normal, 20, 0.1),
         bodySmall = defaults.bodySmall.copy(fontFamily = text),
         labelLarge = style(text, 14, FontWeight.SemiBold, 20, 0.1),

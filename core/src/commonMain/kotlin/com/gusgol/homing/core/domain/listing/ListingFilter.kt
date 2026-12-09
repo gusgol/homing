@@ -11,6 +11,7 @@ data class ListingFilter(
     val bedrooms: Int? = null,
     val hasLocation: Boolean? = null,
     val sort: ListingSort = ListingSort.Newest,
+    val query: String = "",
 )
 
 /** Filters compose with AND. Missing sort values are last; ties retain the feed order. */
@@ -19,10 +20,16 @@ fun filterListings(
     filter: ListingFilter,
     ratings: Map<String, Int>,
 ): List<Listing> {
+    val query = filter.query.trim()
     val result =
         listings.filter { listing ->
             val facts = listing.facts
-            (filter.status == null || listing.status == filter.status) &&
+            (
+                query.isEmpty() ||
+                    listOfNotNull(facts.title, facts.address, facts.neighborhood, facts.city)
+                        .any { it.contains(query, ignoreCase = true) }
+            ) &&
+                (filter.status == null || listing.status == filter.status) &&
                 (filter.minimumPrice == null || facts.price?.amountMinor?.let { it >= filter.minimumPrice } == true) &&
                 (filter.maximumPrice == null || facts.price?.amountMinor?.let { it <= filter.maximumPrice } == true) &&
                 (filter.minimumArea == null || facts.areaM2?.let { it >= filter.minimumArea } == true) &&

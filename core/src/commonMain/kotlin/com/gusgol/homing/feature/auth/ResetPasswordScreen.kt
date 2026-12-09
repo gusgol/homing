@@ -7,6 +7,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gusgol.homing.core.designsystem.component.PrimaryActionButton
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.auth_email_label
@@ -20,7 +21,6 @@ import com.gusgol.homing.resources.sign_up_sign_in
 import com.gusgol.homing.ui.components.FormScaffold
 import com.gusgol.homing.ui.components.HomingTextField
 import com.gusgol.homing.ui.components.MessageBanner
-import com.gusgol.homing.ui.components.PrimaryActionButton
 import org.jetbrains.compose.resources.stringResource
 
 /** Stitch A4. */

@@ -20,13 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.gusgol.homing.core.designsystem.component.SecondaryActionButton
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.auth.AuthUser
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.profile_sign_out
 import com.gusgol.homing.resources.profile_title
-import com.gusgol.homing.ui.components.SecondaryActionButton
 import org.jetbrains.compose.resources.stringResource
 
 /** "Perfil" tab: who is signed in, and sign-out. Account settings and deletion come with issue #13. */

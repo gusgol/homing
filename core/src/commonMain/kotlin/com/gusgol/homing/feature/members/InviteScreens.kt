@@ -35,6 +35,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gusgol.homing.core.designsystem.component.PrimaryActionButton
+import com.gusgol.homing.core.designsystem.component.SecondaryActionButton
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.search.InviteLink
@@ -83,8 +85,6 @@ import com.gusgol.homing.ui.components.HomingWordmark
 import com.gusgol.homing.ui.components.LoadingContent
 import com.gusgol.homing.ui.components.MessageBanner
 import com.gusgol.homing.ui.components.MessageContent
-import com.gusgol.homing.ui.components.PrimaryActionButton
-import com.gusgol.homing.ui.components.SecondaryActionButton
 import com.gusgol.homing.ui.components.text
 import org.jetbrains.compose.resources.stringResource
 

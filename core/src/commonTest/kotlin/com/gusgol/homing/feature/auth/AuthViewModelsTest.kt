@@ -102,12 +102,38 @@ class AuthViewModelsTest {
             vm.email.setTextAndPlaceCursorAtEnd("ana@example.test")
             vm.password.setTextAndPlaceCursorAtEnd("long-enough")
             vm.confirmation.setTextAndPlaceCursorAtEnd("long-enough")
+            assertFalse(vm.state.value.consentAccepted)
+            vm.submit()
+            testScheduler.advanceUntilIdle()
+            assertTrue(vm.state.value.showConsentError)
+            assertTrue(auth.calls.isEmpty())
+
+            vm.onConsentChanged(true)
+            assertFalse(vm.state.value.showConsentError)
+            vm.onConsentChanged(false)
+            vm.submit()
+            testScheduler.advanceUntilIdle()
+            assertTrue(auth.calls.isEmpty())
+
+            vm.onConsentChanged(true)
             vm.submit()
             vm.submit() // ignored while submitting
             testScheduler.advanceUntilIdle()
 
             assertEquals(listOf("signUp:Ana:ana@example.test"), auth.calls)
         }
+
+    @Test
+    fun signUpPasswordVisibilityIsIndependent() {
+        val vm = SignUpViewModel(session)
+        vm.onToggleConfirmationVisibility()
+        assertTrue(vm.state.value.confirmationVisible)
+        assertFalse(vm.state.value.passwordVisible)
+        vm.onTogglePasswordVisibility()
+        vm.onToggleConfirmationVisibility()
+        assertTrue(vm.state.value.passwordVisible)
+        assertFalse(vm.state.value.confirmationVisible)
+    }
 
     @Test
     fun resetPasswordReportsSentOrError() =
