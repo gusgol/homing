@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.gusgol.homing.core.designsystem.component.PrimaryActionButton
+import com.gusgol.homing.core.designsystem.component.SecondaryActionButton
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.profile_setup_failed_body
@@ -26,8 +28,6 @@ import com.gusgol.homing.resources.profile_setup_retry
 import com.gusgol.homing.resources.profile_sign_out
 import com.gusgol.homing.resources.session_loading
 import com.gusgol.homing.ui.components.HomingWordmark
-import com.gusgol.homing.ui.components.PrimaryActionButton
-import com.gusgol.homing.ui.components.SecondaryActionButton
 import org.jetbrains.compose.resources.stringResource
 
 /** Shown while the session is restored or verified. Bounded by timeouts in AuthSession. */

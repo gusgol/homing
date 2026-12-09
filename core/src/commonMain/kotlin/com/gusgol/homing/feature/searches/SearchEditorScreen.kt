@@ -8,6 +8,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gusgol.homing.core.designsystem.component.PrimaryActionButton
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.search_editor_create
@@ -27,7 +28,6 @@ import com.gusgol.homing.ui.components.HomingTextField
 import com.gusgol.homing.ui.components.LoadingContent
 import com.gusgol.homing.ui.components.MessageBanner
 import com.gusgol.homing.ui.components.MessageContent
-import com.gusgol.homing.ui.components.PrimaryActionButton
 import com.gusgol.homing.ui.components.text
 import org.jetbrains.compose.resources.stringResource
 

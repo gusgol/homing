@@ -50,6 +50,7 @@ data class ListingDetail(
     val editedBy: Person?,
     /** Null until someone set the status. */
     val statusBy: Person? = null,
+    val searchName: String? = null,
 )
 
 data class ListingDetailUiState(
@@ -94,6 +95,7 @@ class ListingDetailViewModel(
                     ListingDetail(
                         listing = it,
                         canDelete = it.canBeDeletedBy(userId, search?.ownerId),
+                        searchName = search?.name,
                         addedBy = person(it.source.capturedBy, userId, people),
                         editedBy = it.updatedBy?.let { uid -> person(uid, userId, people) },
                         statusBy = it.statusUpdatedBy?.let { uid -> person(uid, userId, people) },

@@ -3,6 +3,7 @@ package com.gusgol.homing.feature.searches
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -11,6 +12,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +56,7 @@ import com.gusgol.homing.resources.status_new
 import com.gusgol.homing.resources.status_rejected
 import com.gusgol.homing.resources.status_visited
 import com.gusgol.homing.resources.status_want_visit
+import com.gusgol.homing.ui.components.statusText
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -62,20 +65,39 @@ internal fun FilterControls(
     onFilter: (ListingFilter) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    Row(Modifier.padding(horizontal = HomingTheme.spacing.pageMargin)) {
-        TextButton(onClick = { open = true }) {
-            Text(stringResource(if (filter == ListingFilter()) Res.string.filter_title else Res.string.filter_active))
+    val hasFilters = filter.copy(query = "") != ListingFilter()
+    var sortOpen by remember { mutableStateOf(false) }
+    FlowRow(
+        modifier = Modifier.padding(horizontal = HomingTheme.spacing.pageMargin),
+        horizontalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterSm),
+    ) {
+        OutlinedButton(onClick = { open = true }) {
+            Text(stringResource(if (!hasFilters) Res.string.filter_title else Res.string.filter_active))
         }
-        if (filter != ListingFilter()) {
-            TextButton(onClick = { onFilter(ListingFilter()) }) {
+        Box {
+            OutlinedButton(onClick = { sortOpen = true }) { Text(sortLabel(filter.sort)) }
+            DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
+                ListingSort.entries.forEach { sort ->
+                    DropdownMenuItem(
+                        text = { Text(sortLabel(sort)) },
+                        onClick = {
+                            sortOpen = false
+                            onFilter(filter.copy(sort = sort))
+                        },
+                    )
+                }
+            }
+        }
+        if (hasFilters) {
+            TextButton(onClick = { onFilter(ListingFilter(query = filter.query)) }) {
                 Text(stringResource(Res.string.filter_reset))
             }
         }
     }
-    if (filter != ListingFilter()) {
+    if (filter.copy(query = "", sort = ListingSort.Newest) != ListingFilter()) {
         val summary =
             listOfNotNull(
-                filter.status?.let { statusLabel(it) },
+                filter.status?.let { statusText(it) },
                 filter.minimumPrice?.let {
                     "${stringResource(Res.string.filter_min_price)}: " + BrNumbers.formatAmount(it)
                 },
@@ -90,7 +112,6 @@ internal fun FilterControls(
                 },
                 filter.bedrooms?.let { "${stringResource(Res.string.filter_bedrooms)}: $it" },
                 filter.hasLocation?.let { locationLabel(it) },
-                sortLabel(filter.sort),
             )
         Text(
             summary.joinToString(" · "),
@@ -136,9 +157,9 @@ private fun FilterDialog(
                 val bedroomsLabel = stringResource(Res.string.filter_bedrooms)
                 Choice(
                     stringResource(Res.string.filter_status),
-                    status?.let { statusLabel(it) } ?: stringResource(Res.string.filter_all),
+                    status?.let { statusText(it) } ?: stringResource(Res.string.filter_all),
                     listOf(null to stringResource(Res.string.filter_all)) +
-                        ListingStatus.entries.map { it to statusLabel(it) },
+                        ListingStatus.entries.map { it to statusText(it) },
                     { status = it },
                 )
                 Choice(
@@ -203,7 +224,11 @@ private fun FilterDialog(
                     (minArea.isNotBlank() && areaLo == null) || (maxArea.isNotBlank() && areaHi == null) ||
                     (bedrooms.isNotBlank() && beds == null) || (lo != null && hi != null && lo > hi) ||
                     (areaLo != null && areaHi != null && areaLo > areaHi)
-                if (!invalid) onApply(ListingFilter(status, lo, hi, areaLo, areaHi, beds, location, sort))
+                if (!invalid) {
+                    onApply(
+                        ListingFilter(status, lo, hi, areaLo, areaHi, beds, location, sort, initial.query),
+                    )
+                }
             }) { Text(stringResource(Res.string.filter_apply)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
@@ -231,17 +256,6 @@ private fun <T> Choice(
         }
     }
 }
-
-@Composable private fun statusLabel(status: ListingStatus) =
-    stringResource(
-        when (status) {
-            ListingStatus.New -> Res.string.status_new
-            ListingStatus.Interested -> Res.string.status_interested
-            ListingStatus.WantToVisit -> Res.string.status_want_visit
-            ListingStatus.Visited -> Res.string.status_visited
-            ListingStatus.Rejected -> Res.string.status_rejected
-        },
-    )
 
 @Composable private fun locationLabel(value: Boolean?) =
     stringResource(

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gusgol.homing.core.designsystem.component.PrimaryActionButton
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.listing.CapturedImage
@@ -68,7 +69,6 @@ import com.gusgol.homing.ui.LoadState
 import com.gusgol.homing.ui.components.FormScaffold
 import com.gusgol.homing.ui.components.HomingTextField
 import com.gusgol.homing.ui.components.MessageBanner
-import com.gusgol.homing.ui.components.PrimaryActionButton
 import com.gusgol.homing.ui.components.text
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource

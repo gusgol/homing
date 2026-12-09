@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +68,7 @@ import com.gusgol.homing.platform.isListingMapAvailable
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.common_back
 import com.gusgol.homing.resources.filter_empty
+import com.gusgol.homing.resources.listings_search
 import com.gusgol.homing.resources.map_close_preview
 import com.gusgol.homing.resources.map_empty_body
 import com.gusgol.homing.resources.map_empty_title
@@ -172,10 +174,12 @@ internal fun SearchWorkspaceContent(
                     icon = { Icon(HomingIcons.Add, contentDescription = null) },
                     text = { Text(stringResource(Res.string.search_add_listing)) },
                     shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 )
             }
         },
-        floatingActionButtonPosition = FabPosition.Center,
+        floatingActionButtonPosition = FabPosition.End,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -193,13 +197,16 @@ internal fun SearchWorkspaceContent(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            val participants =
+                                pluralStringResource(
+                                    Res.plurals.participants_count,
+                                    search.memberIds.size,
+                                    search.memberIds.size,
+                                )
+                            val count = (listings as? LoadState.Ready)?.value?.listings?.size
+                            val homes = count?.let { pluralStringResource(Res.plurals.search_listings_count, it, it) }
                             Text(
-                                text =
-                                    pluralStringResource(
-                                        Res.plurals.participants_count,
-                                        search.memberIds.size,
-                                        search.memberIds.size,
-                                    ),
+                                text = listOfNotNull(homes, participants).joinToString(" · "),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -208,9 +215,6 @@ internal fun SearchWorkspaceContent(
                 },
                 actions = {
                     if (search != null) {
-                        IconButton(onClick = onMembers) {
-                            Icon(HomingIcons.Group, contentDescription = stringResource(Res.string.search_members))
-                        }
                         SearchMenu(onEdit = onEdit, onMembers = onMembers)
                     }
                 },
@@ -328,6 +332,25 @@ private fun ListingsContent(
             val feed = listings.value
             Column(modifier) {
                 if (feed.fromCache) OfflineNotice()
+                if (feed.listings.isNotEmpty() || filter != ListingFilter()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = HomingTheme.spacing.pageMargin),
+                        horizontalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterSm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val label = stringResource(Res.string.listings_search)
+                        OutlinedTextField(
+                            value = filter.query,
+                            onValueChange = { onFilter(filter.copy(query = it)) },
+                            singleLine = true,
+                            placeholder = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier.weight(1f).semantics { contentDescription = label },
+                            shape = CircleShape,
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                        )
+                        ModeSwitch(view.mode, onShowMode)
+                    }
+                }
                 FilterControls(filter, onFilter)
                 if (feed.listings.isEmpty() && filter != ListingFilter()) {
                     Text(
@@ -349,7 +372,6 @@ private fun ListingsContent(
                         },
                     )
                 } else {
-                    ModeSwitch(view.mode, onShowMode)
                     when (view.mode) {
                         WorkspaceMode.List -> {
                             ListingList(feed, onOpenListing)
@@ -378,13 +400,7 @@ private fun ModeSwitch(
     mode: WorkspaceMode,
     onShowMode: (WorkspaceMode) -> Unit,
 ) {
-    val spacing = HomingTheme.spacing
-    SingleChoiceSegmentedButtonRow(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.pageMargin, vertical = spacing.gutterXs),
-    ) {
+    SingleChoiceSegmentedButtonRow {
         val modes = WorkspaceMode.entries
         modes.forEachIndexed { index, option ->
             SegmentedButton(
@@ -554,14 +570,6 @@ private fun ListingList(
             ),
         verticalArrangement = Arrangement.spacedBy(spacing.cardGap),
     ) {
-        item(key = "summary", contentType = "summary") {
-            Text(
-                text =
-                    pluralStringResource(Res.plurals.search_listings_count, feed.listings.size, feed.listings.size),
-                style = MaterialTheme.typography.labelLarge.tabularNumbers(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         items(feed.listings, key = { it.id }, contentType = { "listing" }) { listing ->
             ListingCard(listing, onClick = { onOpenListing(listing.id) }, modifier = Modifier.animateItem())
         }

@@ -283,6 +283,10 @@ This document is the source of truth. The code in `:core:designsystem` (`com.gus
 | Elevation | `Modifier.homingCardShadow(shape)` + `outlineVariant` hairline at 50% alpha |
 | Motion | `HomingTheme.motion.stateChange() / surfaceEnter() / surfaceExit()` |
 | Breakpoint 600px | `HomingBreakpoints.Expanded` |
+| Brand mark | `HomingWordmark` renders the Figma house mark at 20dp in the theme primary color |
+| Form controls | `HomingFormField` pairs a label-medium caption with body-medium input and a medium outline. `PrimaryActionButton` and `SecondaryActionButton` use a 52dp minimum height and pill shape. |
+| Search and listing cards | `MediaCard` clips the full-width media region to the outer corners. It uses a 1.9:1 cover up to 200dp tall and a tonal surface when no image is available. |
+| Status | `HomingBadge` uses label-medium type on a pill. Every listing status carries a text label. |
 | Fonts | Bundled TTFs (SIL OFL, licenses in `core/designsystem/licenses/`): Rubik 500/600, Plus Jakarta Sans 400/500/600, Spline Sans Mono 400 |
 
 Spec px values map 1:1 to dp (layout) and sp (text).

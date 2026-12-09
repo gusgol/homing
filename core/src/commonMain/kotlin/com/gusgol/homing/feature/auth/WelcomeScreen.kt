@@ -1,9 +1,12 @@
 package com.gusgol.homing.feature.auth
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,6 +26,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.gusgol.homing.core.designsystem.component.PrimaryActionButton
+import com.gusgol.homing.core.designsystem.component.SecondaryActionButton
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.resources.Res
@@ -33,8 +38,6 @@ import com.gusgol.homing.resources.welcome_have_account
 import com.gusgol.homing.resources.welcome_title
 import com.gusgol.homing.ui.components.HomingWordmark
 import com.gusgol.homing.ui.components.MessageBanner
-import com.gusgol.homing.ui.components.PrimaryActionButton
-import com.gusgol.homing.ui.components.SecondaryActionButton
 import org.jetbrains.compose.resources.stringResource
 
 private val FormMaxWidth = 480.dp
@@ -62,9 +65,10 @@ fun WelcomeScreen(
                     .widthIn(max = FormMaxWidth)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = spacing.pageMargin, vertical = spacing.gutterMd),
+                    .padding(horizontal = spacing.pageMargin, vertical = spacing.gutterLg),
         ) {
-            Hero(modifier = Modifier.fillMaxWidth().weight(1f, fill = false))
+            Hero(modifier = Modifier.fillMaxWidth().aspectRatio(350f / 384f))
+            Spacer(Modifier.weight(1f))
             MessageBanner(
                 message = if (sessionExpired) stringResource(Res.string.session_expired) else null,
                 isError = false,
@@ -96,13 +100,13 @@ fun WelcomeScreen(
 @Composable
 private fun Hero(modifier: Modifier = Modifier) {
     Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.extraLarge,
         modifier = modifier,
     ) {
         Box(modifier = Modifier.fillMaxWidth().padding(HomingTheme.spacing.gutterMd)) {
             Surface(
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.align(Alignment.TopStart),
@@ -115,15 +119,6 @@ private fun Hero(modifier: Modifier = Modifier) {
                         ),
                 )
             }
-            Icon(
-                HomingIcons.Home,
-                contentDescription = null,
-                modifier =
-                    Modifier
-                        .align(Alignment.Center)
-                        .padding(vertical = HomingTheme.spacing.section * 2)
-                        .size(96.dp),
-            )
         }
     }
 }

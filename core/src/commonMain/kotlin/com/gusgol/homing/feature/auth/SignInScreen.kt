@@ -10,6 +10,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gusgol.homing.core.designsystem.component.PrimaryActionButton
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.auth_email_label
@@ -25,7 +26,6 @@ import com.gusgol.homing.ui.components.FormScaffold
 import com.gusgol.homing.ui.components.HomingTextField
 import com.gusgol.homing.ui.components.MessageBanner
 import com.gusgol.homing.ui.components.PasswordToggle
-import com.gusgol.homing.ui.components.PrimaryActionButton
 import org.jetbrains.compose.resources.stringResource
 
 /** Stitch A2. Google sign-in is not offered yet (no working end-to-end flow; see issue #3 PR notes). */

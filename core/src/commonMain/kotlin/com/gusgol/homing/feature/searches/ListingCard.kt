@@ -1,15 +1,17 @@
 package com.gusgol.homing.feature.searches
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.gusgol.homing.core.designsystem.component.MediaCard
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.designsystem.theme.tabularNumbers
@@ -36,6 +39,7 @@ import com.gusgol.homing.core.domain.listing.ListingStatus
 import com.gusgol.homing.core.domain.listing.SourceType
 import com.gusgol.homing.resources.Res
 import com.gusgol.homing.resources.listing_bedrooms
+import com.gusgol.homing.resources.listing_card_condo
 import com.gusgol.homing.resources.listing_needs_review
 import com.gusgol.homing.resources.listing_parking
 import com.gusgol.homing.resources.listing_read_failed
@@ -47,6 +51,7 @@ import com.gusgol.homing.resources.status_new
 import com.gusgol.homing.resources.status_rejected
 import com.gusgol.homing.resources.status_visited
 import com.gusgol.homing.resources.status_want_visit
+import com.gusgol.homing.ui.components.ListingStatusBadge
 import com.gusgol.homing.ui.components.displayablePhotoUrls
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -61,23 +66,12 @@ internal fun ListingCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val facts = listing.facts
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column {
-            Cover(listing)
-            Column(
-                modifier = Modifier.padding(HomingTheme.spacing.gutterMd),
-                verticalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterXs),
-            ) {
-                Details(listing)
-            }
+    MediaCard(onClick = onClick, media = { Cover(listing) }, modifier = modifier) {
+        Column(
+            modifier = Modifier.padding(HomingTheme.spacing.gutterMd),
+            verticalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterXs),
+        ) {
+            Details(listing)
         }
     }
 }
@@ -85,36 +79,23 @@ internal fun ListingCard(
 /** The first photo the source published; a quiet placeholder when there is none or it fails to load. */
 @Composable
 private fun Cover(listing: Listing) {
-    val colors = MaterialTheme.colorScheme
     val url = displayablePhotoUrls(listing.facts.imageUrls).firstOrNull()
     Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(CoverHeight)
-                .background(colors.surfaceContainerLow)
-                .testTag(if (url == null) ListingCardTags.NO_PHOTO else ListingCardTags.COVER),
+        modifier = Modifier.fillMaxSize().testTag(if (url == null) ListingCardTags.NO_PHOTO else ListingCardTags.COVER),
     ) {
-        var failed by remember(url) { mutableStateOf(false) }
-        if (url == null || failed) {
-            Icon(
-                HomingIcons.Home,
-                contentDescription = null,
-                tint = colors.outline,
-                modifier = Modifier.size(HomingTheme.spacing.section),
-            )
-        }
         if (url != null) {
             AsyncImage(
                 model = url,
                 // Decorative: the card's text already names the listing.
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onError = { failed = true },
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        ListingStatusBadge(
+            listing.status,
+            Modifier.align(Alignment.TopStart).padding(HomingTheme.spacing.gutterSm),
+        )
     }
 }
 
@@ -122,19 +103,22 @@ private fun Cover(listing: Listing) {
 private fun Details(listing: Listing) {
     val facts = listing.facts
     val colors = MaterialTheme.colorScheme
-    Text(
-        stringResource(
-            when (listing.status) {
-                ListingStatus.New -> Res.string.status_new
-                ListingStatus.Interested -> Res.string.status_interested
-                ListingStatus.WantToVisit -> Res.string.status_want_visit
-                ListingStatus.Visited -> Res.string.status_visited
-                ListingStatus.Rejected -> Res.string.status_rejected
-            },
-        ),
-        style = MaterialTheme.typography.labelMedium,
-        color = colors.primary,
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        facts.price?.let {
+            Text(BrNumbers.formatMoney(it), style = MaterialTheme.typography.titleLarge.tabularNumbers())
+        }
+        facts.condoFee?.let {
+            Text(
+                stringResource(Res.string.listing_card_condo, BrNumbers.formatMoney(it)),
+                style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
     statusLabel(listing)?.let {
         Text(it, style = MaterialTheme.typography.labelMedium, color = colors.tertiary)
     }
@@ -145,23 +129,6 @@ private fun Details(listing: Listing) {
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
-    // The place, unless the title already fell back to it.
-    if (place != null && (facts.title != null || facts.address != null)) {
-        Text(
-            text = place,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-    facts.price?.let {
-        Text(
-            text = BrNumbers.formatMoney(it),
-            style = MaterialTheme.typography.titleLarge.tabularNumbers(),
-            color = colors.primary,
-        )
-    }
     val metrics =
         listOfNotNull(
             facts.areaM2?.let { "${BrNumbers.formatDecimal(it)} m²" },
@@ -173,6 +140,17 @@ private fun Details(listing: Listing) {
             text = metrics.joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium.tabularNumbers(),
             color = colors.onSurfaceVariant,
+        )
+    }
+    // The place, unless the title already fell back to it.
+    if (place != null && (facts.title != null || facts.address != null)) {
+        HorizontalDivider(color = colors.outlineVariant)
+        Text(
+            text = place,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
     if (listing.source.type == SourceType.Image) {
@@ -259,8 +237,6 @@ internal object ListingCardTags {
     const val COVER = "listing_card_cover"
     const val NO_PHOTO = "listing_card_no_photo"
 }
-
-private val CoverHeight = 160.dp
 
 @Composable
 private fun statusLabel(listing: Listing): String? =
