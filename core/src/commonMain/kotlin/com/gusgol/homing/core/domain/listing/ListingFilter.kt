@@ -12,6 +12,7 @@ data class ListingFilter(
     val hasLocation: Boolean? = null,
     val sort: ListingSort = ListingSort.Newest,
     val query: String = "",
+    val city: String? = null,
 )
 
 /** Filters compose with AND. Missing sort values are last; ties retain the feed order. */
@@ -29,6 +30,7 @@ fun filterListings(
                     listOfNotNull(facts.title, facts.address, facts.neighborhood, facts.city)
                         .any { it.contains(query, ignoreCase = true) }
             ) &&
+                (filter.city == null || facts.city?.trim().equals(filter.city, ignoreCase = true)) &&
                 (filter.status == null || listing.status == filter.status) &&
                 (filter.minimumPrice == null || facts.price?.amountMinor?.let { it >= filter.minimumPrice } == true) &&
                 (filter.maximumPrice == null || facts.price?.amountMinor?.let { it <= filter.maximumPrice } == true) &&

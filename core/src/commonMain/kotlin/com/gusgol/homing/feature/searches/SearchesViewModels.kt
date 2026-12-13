@@ -64,6 +64,8 @@ class SearchWorkspaceViewModel(
     private val retries = MutableStateFlow(0)
     private val mutableFilter = MutableStateFlow(ListingFilter())
     val filter: StateFlow<ListingFilter> = mutableFilter.asStateFlow()
+    private val mutableCities = MutableStateFlow(emptyList<String>())
+    internal val cities: StateFlow<List<String>> = mutableCities.asStateFlow()
     val state: StateFlow<LoadState<Search?>> = retryableState(retries) { repository.search(searchId) }
 
     /**
@@ -140,6 +142,14 @@ class SearchWorkspaceViewModel(
 
                 launch {
                     listingRepository.listings(searchId).collect { feed ->
+                        mutableCities.value =
+                            feed.listings
+                                .mapNotNull {
+                                    it.facts.city
+                                        ?.trim()
+                                        ?.takeIf(String::isNotEmpty)
+                                }.distinctBy { it.lowercase() }
+                                .sortedBy { it.lowercase() }
                         val immediate =
                             mutex.withLock {
                                 offlineGraceJob?.cancel()

@@ -387,7 +387,7 @@
     <string name="filter_all">Todos</string>
     <string name="filter_yes">Com localização</string>
     <string name="filter_no">Sem localização</string>
-    <string name="filter_recent">Mais recentes</string>
+    <string name="filter_recent">Recentes</string>
     <string name="filter_price">Menor preço</string>
     <string name="filter_area">Menor área</string>
     <string name="filter_rating">Minha avaliação</string>
