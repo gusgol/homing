@@ -1,16 +1,21 @@
 package com.gusgol.homing.feature.searches
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -22,8 +27,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.domain.listing.BrNumbers
 import com.gusgol.homing.core.domain.listing.ListingFilter
@@ -62,20 +70,31 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun FilterControls(
     filter: ListingFilter,
+    cities: List<String> = emptyList(),
     onFilter: (ListingFilter) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     val hasFilters = filter.copy(query = "") != ListingFilter()
+    val advancedFilters =
+        filter.copy(
+            query = "",
+            city = null,
+            sort = ListingSort.Newest,
+            status = filter.status?.takeUnless { it == ListingStatus.WantToVisit },
+        ) != ListingFilter()
     var sortOpen by remember { mutableStateOf(false) }
-    FlowRow(
-        modifier = Modifier.padding(horizontal = HomingTheme.spacing.pageMargin),
-        horizontalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterSm),
+    val spacing = HomingTheme.spacing
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = spacing.gutterMd),
+        horizontalArrangement = Arrangement.spacedBy(spacing.gutterSm),
     ) {
-        OutlinedButton(onClick = { open = true }) {
-            Text(stringResource(if (!hasFilters) Res.string.filter_title else Res.string.filter_active))
-        }
+        ToolbarChip(
+            label = stringResource(if (advancedFilters) Res.string.filter_active else Res.string.filter_title),
+            icon = HomingIcons.Tune,
+            onClick = { open = true },
+        )
         Box {
-            OutlinedButton(onClick = { sortOpen = true }) { Text(sortLabel(filter.sort)) }
+            ToolbarChip(sortLabel(filter.sort), icon = HomingIcons.SwapVert, onClick = { sortOpen = true })
             DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                 ListingSort.entries.forEach { sort ->
                     DropdownMenuItem(
@@ -88,34 +107,49 @@ internal fun FilterControls(
                 }
             }
         }
+        val cityChoices = (cities + listOfNotNull(filter.city)).distinctBy { it.lowercase() }
+        cityChoices.forEach { city ->
+            val selected = city.equals(filter.city, ignoreCase = true)
+            ToolbarChip(city, selected = selected, icon = HomingIcons.Check.takeIf { selected }) {
+                onFilter(filter.copy(city = city.takeUnless { selected }))
+            }
+        }
+        val wantVisit = filter.status == ListingStatus.WantToVisit
+        ToolbarChip(
+            statusText(ListingStatus.WantToVisit),
+            selected = wantVisit,
+            icon = HomingIcons.Check.takeIf { wantVisit },
+        ) {
+            onFilter(filter.copy(status = ListingStatus.WantToVisit.takeUnless { wantVisit }))
+        }
         if (hasFilters) {
-            TextButton(onClick = { onFilter(ListingFilter(query = filter.query)) }) {
-                Text(stringResource(Res.string.filter_reset))
+            ToolbarChip(stringResource(Res.string.filter_reset)) {
+                onFilter(ListingFilter(query = filter.query))
             }
         }
     }
-    if (filter.copy(query = "", sort = ListingSort.Newest) != ListingFilter()) {
-        val summary =
-            listOfNotNull(
-                filter.status?.let { statusText(it) },
-                filter.minimumPrice?.let {
-                    "${stringResource(Res.string.filter_min_price)}: " + BrNumbers.formatAmount(it)
-                },
-                filter.maximumPrice?.let {
-                    "${stringResource(Res.string.filter_max_price)}: " + BrNumbers.formatAmount(it)
-                },
-                filter.minimumArea?.let {
-                    "${stringResource(Res.string.filter_min_area)}: " + BrNumbers.formatDecimal(it)
-                },
-                filter.maximumArea?.let {
-                    "${stringResource(Res.string.filter_max_area)}: " + BrNumbers.formatDecimal(it)
-                },
-                filter.bedrooms?.let { "${stringResource(Res.string.filter_bedrooms)}: $it" },
-                filter.hasLocation?.let { locationLabel(it) },
-            )
+    val summary =
+        listOfNotNull(
+            filter.status?.takeUnless { it == ListingStatus.WantToVisit }?.let { statusText(it) },
+            filter.minimumPrice?.let {
+                "${stringResource(Res.string.filter_min_price)}: ${BrNumbers.formatAmount(it)}"
+            },
+            filter.maximumPrice?.let {
+                "${stringResource(Res.string.filter_max_price)}: ${BrNumbers.formatAmount(it)}"
+            },
+            filter.minimumArea?.let {
+                "${stringResource(Res.string.filter_min_area)}: ${BrNumbers.formatDecimal(it)}"
+            },
+            filter.maximumArea?.let {
+                "${stringResource(Res.string.filter_max_area)}: ${BrNumbers.formatDecimal(it)}"
+            },
+            filter.bedrooms?.let { "${stringResource(Res.string.filter_bedrooms)}: $it" },
+            filter.hasLocation?.let { locationLabel(it) },
+        )
+    if (summary.isNotEmpty()) {
         Text(
             summary.joinToString(" · "),
-            modifier = Modifier.padding(horizontal = HomingTheme.spacing.pageMargin),
+            modifier = Modifier.padding(horizontal = spacing.gutterMd),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -125,6 +159,37 @@ internal fun FilterControls(
             open = false
         })
     }
+}
+
+@Composable
+private fun ToolbarChip(
+    label: String,
+    selected: Boolean = false,
+    icon: ImageVector? = null,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+        leadingIcon = icon?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(14.dp)) } },
+        shape = MaterialTheme.shapes.extraSmall,
+        colors =
+            FilterChipDefaults.filterChipColors(
+                containerColor = colors.surfaceContainerLowest,
+                selectedContainerColor = colors.secondaryContainer,
+                selectedLabelColor = colors.onSecondaryContainer,
+                selectedLeadingIconColor = colors.onSecondaryContainer,
+            ),
+        border =
+            FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = selected,
+                borderColor = colors.outlineVariant,
+                selectedBorderColor = colors.secondaryContainer,
+            ),
+    )
 }
 
 @Composable
@@ -226,7 +291,16 @@ private fun FilterDialog(
                     (areaLo != null && areaHi != null && areaLo > areaHi)
                 if (!invalid) {
                     onApply(
-                        ListingFilter(status, lo, hi, areaLo, areaHi, beds, location, sort, initial.query),
+                        initial.copy(
+                            status = status,
+                            minimumPrice = lo,
+                            maximumPrice = hi,
+                            minimumArea = areaLo,
+                            maximumArea = areaHi,
+                            bedrooms = beds,
+                            hasLocation = location,
+                            sort = sort,
+                        ),
                     )
                 }
             }) { Text(stringResource(Res.string.filter_apply)) }

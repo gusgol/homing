@@ -29,6 +29,15 @@ class ListingFilterTest {
         assertEquals(feed, filterListings(feed, ListingFilter(query = " "), emptyMap()))
     }
 
+    @Test fun cityUsesOnlyTheStatedCityAndCombinesWithStatus() {
+        val home = a.copy(facts = a.facts.copy(city = " Porto Alegre "), status = ListingStatus.WantToVisit)
+        val other = b.copy(facts = b.facts.copy(city = "Porto Alegre do Norte", neighborhood = "Porto Alegre"))
+        val feed = listOf(home, other, missing)
+        val filter = ListingFilter(city = "porto alegre", status = ListingStatus.WantToVisit)
+        assertEquals(listOf(home), filterListings(feed, filter, emptyMap()))
+        assertEquals(emptyList(), filterListings(feed, filter.copy(status = ListingStatus.Visited), emptyMap()))
+    }
+
     @Test fun sortingPutsUnknownValuesLast() {
         assertEquals(listOf(b, a, missing), filterListings(all, ListingFilter(sort = ListingSort.Price), emptyMap()))
         assertEquals(listOf(a, b, missing), filterListings(all, ListingFilter(sort = ListingSort.Area), emptyMap()))

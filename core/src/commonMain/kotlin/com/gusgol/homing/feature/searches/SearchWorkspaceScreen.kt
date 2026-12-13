@@ -1,5 +1,6 @@
 package com.gusgol.homing.feature.searches
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -27,11 +29,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -43,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gusgol.homing.core.designsystem.component.ListingSearchIcon
 import com.gusgol.homing.core.designsystem.icon.HomingIcons
 import com.gusgol.homing.core.designsystem.theme.HomingTheme
 import com.gusgol.homing.core.designsystem.theme.homingCardShadow
@@ -115,11 +122,13 @@ fun SearchWorkspaceScreen(
     val listings by viewModel.listings.collectAsStateWithLifecycle()
     val view by viewModel.view.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val cities by viewModel.cities.collectAsStateWithLifecycle()
     SearchWorkspaceContent(
         state = state,
         listings = listings,
         view = view,
         filter = filter,
+        cities = cities,
         onFilter = viewModel::setFilter,
         onShowMode = viewModel::show,
         onSelectPin = viewModel::selectPin,
@@ -148,6 +157,7 @@ internal fun SearchWorkspaceContent(
     onOpenListing: (String) -> Unit,
     onRetry: () -> Unit,
     filter: ListingFilter = ListingFilter(),
+    cities: List<String> = emptyList(),
     onFilter: (ListingFilter) -> Unit = {},
     modifier: Modifier = Modifier,
     mapAvailable: Boolean = isListingMapAvailable(),
@@ -242,6 +252,7 @@ internal fun SearchWorkspaceContent(
                     ListingsContent(
                         listings = listings,
                         filter = filter,
+                        cities = cities,
                         onFilter = onFilter,
                         view = view,
                         onShowMode = onShowMode,
@@ -300,6 +311,7 @@ internal typealias MapSlot = @Composable (
 private fun ListingsContent(
     listings: LoadState<ListingFeed>,
     filter: ListingFilter,
+    cities: List<String>,
     onFilter: (ListingFilter) -> Unit,
     view: WorkspaceViewState,
     onShowMode: (WorkspaceMode) -> Unit,
@@ -318,7 +330,7 @@ private fun ListingsContent(
 
         is LoadState.Failed -> {
             Column(modifier) {
-                FilterControls(filter, onFilter)
+                FilterControls(filter, cities, onFilter)
                 ErrorContent(
                     stringResource(Res.string.search_listings_error),
                     listings.error,
@@ -332,26 +344,10 @@ private fun ListingsContent(
             val feed = listings.value
             Column(modifier) {
                 if (feed.fromCache) OfflineNotice()
-                if (feed.listings.isNotEmpty() || filter != ListingFilter()) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = HomingTheme.spacing.pageMargin),
-                        horizontalArrangement = Arrangement.spacedBy(HomingTheme.spacing.gutterSm),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val label = stringResource(Res.string.listings_search)
-                        OutlinedTextField(
-                            value = filter.query,
-                            onValueChange = { onFilter(filter.copy(query = it)) },
-                            singleLine = true,
-                            placeholder = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier.weight(1f).semantics { contentDescription = label },
-                            shape = CircleShape,
-                            textStyle = MaterialTheme.typography.bodyMedium,
-                        )
-                        ModeSwitch(view.mode, onShowMode)
-                    }
-                }
-                FilterControls(filter, onFilter)
+                val showToolbar = feed.listings.isNotEmpty() || filter != ListingFilter()
+                if (showToolbar) ListingSearchField(filter.query) { onFilter(filter.copy(query = it)) }
+                FilterControls(filter, cities, onFilter)
+                if (showToolbar) ModeSwitch(view.mode, onShowMode)
                 if (feed.listings.isEmpty() && filter != ListingFilter()) {
                     Text(
                         stringResource(Res.string.filter_empty),
@@ -396,28 +392,79 @@ private fun ListingsContent(
 }
 
 @Composable
+private fun ListingSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    val spacing = HomingTheme.spacing
+    val colors = MaterialTheme.colorScheme
+    val label = stringResource(Res.string.listings_search)
+    val typography = MaterialTheme.typography.bodyLarge
+    BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        textStyle = typography.copy(color = colors.onSurface),
+        cursorBrush = SolidColor(colors.primary),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.gutterMd)
+                .semantics { contentDescription = label },
+        decorationBox = { field ->
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .background(colors.surfaceContainer, CircleShape)
+                        .padding(horizontal = spacing.gutterMd, vertical = spacing.gutterSm),
+                horizontalArrangement = Arrangement.spacedBy(spacing.gutterSm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ListingSearchIcon()
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) {
+                        Text(
+                            label,
+                            style = typography,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    field()
+                }
+            }
+        },
+    )
+}
+
+@Composable
 private fun ModeSwitch(
     mode: WorkspaceMode,
     onShowMode: (WorkspaceMode) -> Unit,
 ) {
-    SingleChoiceSegmentedButtonRow {
-        val modes = WorkspaceMode.entries
-        modes.forEachIndexed { index, option ->
-            SegmentedButton(
+    PrimaryTabRow(
+        selectedTabIndex = mode.ordinal,
+        containerColor = MaterialTheme.colorScheme.surface,
+        divider = {},
+    ) {
+        WorkspaceMode.entries.forEach { option ->
+            Tab(
                 selected = option == mode,
                 onClick = { onShowMode(option) },
-                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                icon = {},
-            ) {
-                Text(
-                    stringResource(
-                        when (option) {
-                            WorkspaceMode.List -> Res.string.search_view_list
-                            WorkspaceMode.Map -> Res.string.search_view_map
-                        },
-                    ),
-                )
-            }
+                text = {
+                    Text(
+                        stringResource(
+                            when (option) {
+                                WorkspaceMode.List -> Res.string.search_view_list
+                                WorkspaceMode.Map -> Res.string.search_view_map
+                            },
+                        ),
+                    )
+                },
+            )
         }
     }
 }
